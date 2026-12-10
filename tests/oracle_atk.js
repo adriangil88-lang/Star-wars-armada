@@ -8,14 +8,15 @@ module.exports=function(A,viol,wrap,getCTX){
   const faces=d=>{let H=0,C=0,Ac=0;for(const x of d){const f=x.f||'';H+=(f==='H'||f==='HC')?1:0;C+=(f==='C'||f==='HC')?1:0;Ac+=f==='A'?1:0}return {H,C,Ac}};
   const ORD={small:1,medium:2,large:3,huge:4};
   const ADJ={front:['left','right'],rear:['left','right'],left:['front','rear'],right:['front','rear']};
-  const noUp=o=>A.isShip(o)?!(o.up&&o.up.length):!(A.sdef(o).ace||A.sdef(o).uniq);
+  const ALL=!!process.env.ORAALL; // ORAALL=1: no se excluyen los casos con cartas; las desviaciones se atribuyen a las cartas activas
+  const noUp=o=>ALL||(A.isShip(o)?!(o.up&&o.up.length):!(A.sdef(o).ace||A.sdef(o).uniq));
   const plainCards=o=>!(o.dmg||[]).some(c=>c&&c.up);
   /* ---- fichas de defensa ---- */
   wrap('atkAction',function(f0,S,act){const ctx=getCTX();const a=S.atk;
     if(!ctx||!act||act.t!=='defSpend'||!a||a.step!=='def'||act.kyrsta||act.thermal||act.est||act.reactive)return f0.call(this,S,act);
     const tgt=A.byId(S,a.tgt),att=A.byId(S,a.att),i=act.tok,tk=tgt.def&&tgt.def[i];if(!tk)return f0.call(this,S,act);
     const pre={st:tk.st,t:tk.t,dice:a.dice.map(d=>({c:d.c,f:d.f})),spent:(a.spentTypes||[]).slice(),locked:(a.locked||[]).slice(),speed:tgt.speed,band:a.band,tShip:A.isShip(tgt),aShip:A.isShip(att),
-      plain:!(S.obj&&S.obj.id)&&!(S.cmdr&&(S.cmdr[0]||S.cmdr[1]))&&noUp(tgt)&&noUp(att)&&plainCards(tgt)&&plainCards(att)};
+      plain:(ALL||(!(S.obj&&S.obj.id)&&!(S.cmdr&&(S.cmdr[0]||S.cmdr[1]))))&&noUp(tgt)&&noUp(att)&&plainCards(tgt)&&plainCards(att)};
     const r=f0.call(this,S,act);if(!r||r.err)return r;st.tok++;
     const id='ORA-TOK';
     if(pre.plain&&pre.spent.includes(pre.t))viol(id+'2','Oráculo/RRG Defense Tokens: un defensor no puede gastar dos fichas del mismo tipo en un ataque','tipo '+pre.t+' ya gastado '+pre.spent,ctx);
@@ -39,7 +40,7 @@ module.exports=function(A,viol,wrap,getCTX){
   wrap('finishDamage',function(f0,S){const ctx=getCTX();const a=S.atk;if(!ctx||!a)return f0.call(this,S);
     const tgt=A.byId(S,a.tgt),att=A.byId(S,a.att),tS=A.isShip(tgt),aS=A.isShip(att);
     if(process.env.ODBG2&&!global.__d){global.__d=1;console.error('DBG',JSON.stringify(S.cmdr),noUp(tgt),noUp(att),plainCards(tgt),plainCards(att))}
-    const plain=!(S.cmdr&&(S.cmdr[0]||S.cmdr[1]))&&noUp(tgt)&&noUp(att)&&plainCards(tgt)&&plainCards(att)&&!a.owReduce&&!a.noShield&&!a.thermal&&!a.redirect2&&!a.barrissZone&&!a.noCritFx&&!(S.obj&&S.obj.id);
+    const plain=(ALL||!(S.cmdr&&(S.cmdr[0]||S.cmdr[1])))&&noUp(tgt)&&noUp(att)&&plainCards(tgt)&&plainCards(att)&&(ALL||(!a.owReduce&&!a.noShield&&!a.thermal&&!a.redirect2))&&!a.barrissZone&&!a.noCritFx&&(ALL||!(S.obj&&S.obj.id));
     const dice=a.dice.map(d=>({c:d.c,f:d.f}));const pre={sh:tS?Object.assign({},tgt.shields):null,dm:tS?tgt.dmg.length:0,hull:tS?0:tgt.hull,hmax:tgt.hmax,z:a.tZone,brace:!!a.brace,red:a.redirect&&a.redirect.zone?{z:a.redirect.zone,n:a.redirect.amount|0}:null,contain:!!a.contain,stdCrit:a.stdCrit!==false};
     const L0=S.log.length,fu0=S.fu||0;const r=f0.call(this,S);const fuD=(S.fu||0)-fu0;
     if(!plain||!r||r.total==null)return r;

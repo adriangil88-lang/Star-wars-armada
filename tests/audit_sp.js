@@ -145,13 +145,16 @@ let MERCY=0;function expectedScore(S,p){ // RRG Scoring: coste de naves/escuadro
   for(const q of S.sqs)if(q.owner!==p&&q.destroyed&&!q.reserve)t+=A.sdef(q).pts;return t}
 /* ---------- partida ---------- */
 function runGame(seed){
-  const rn=rs(seed*2654435761>>>0);const fa=FACS[rn()*4|0],fb=fa==='rebel'||fa==='republic'?(rn()<0.8?(rn()<0.5?'empire':'separatist'):FACS[rn()*4|0]):(rn()<0.8?(rn()<0.5?'rebel':'republic'):FACS[rn()*4|0]);
+  const rn=rs(seed*2654435761>>>0);const ONE=process.env.ONECARD?process.env.ONECARD.split(':'):null;const oneFac=ONE?(ONE[0]==='U'?(UPG[ONE[1]].fac||[])[0]:ONE[0]==='C'?CMD[ONE[1]].faction:ONE[0]==='Q'?SQUADS[ONE[1]].faction:null):null;let fa=oneFac||FACS[rn()*4|0];const fb=fa==='rebel'||fa==='republic'?(rn()<0.8?(rn()<0.5?'empire':'separatist'):FACS[rn()*4|0]):(rn()<0.8?(rn()<0.5?'rebel':'republic'):FACS[rn()*4|0]);
   const budget=[200,300,400][rn()*3|0];const f0=randFleet(rn,fa,budget),f1=randFleet(rn,fb,budget);
-  const withObj=rn()<0.6;const objs=withObj?[OBJ.pick3(rn),OBJ.pick3(rn)]:null;
+  if(ONE){for(const f of [f0,f1]){f.upg=f.upg.map(()=>[]);f.cmdr=null}
+    if(ONE[0]==='U'){const u=UPG[ONE[1]];const ix=f0.ships.findIndex(k=>u.type==='title'||(globalThis.BAR&&BAR[k]||[]).includes(u.type));if(ix<0)return null;f0.upg[ix]=[ONE[1]]}
+    else if(ONE[0]==='C')f0.cmdr=ONE[1];else if(ONE[0]==='Q'&&!f0.squads.includes(ONE[1]))f0.squads.push(ONE[1])}
+  const withObj=ONE?ONE[0]==='O':rn()<0.6;const objs=withObj?(ONE?[[ONE[1]],[ONE[1]]]:[OBJ.pick3(rn),OBJ.pick3(rn)]):null;
   const cfg={fleets:[f0,f1],seed,levels:LV,objs,wide:rn()<0.3,ai:['x','y']};
   const ctx={seed,S:null};CTX=ctx;let S=null;if(process.env.DUMP)for(const f of cfg.fleets)console.log('FLOTA',f.faction,'cmdr',f.cmdr,f.ships.map((k,i)=>k+'['+(f.upg[i]||[]).join(',')+']').join(' '),'sq:',f.squads.join(','),'objs',JSON.stringify(cfg.objs));
   try{
-    S=A.newGame(cfg);ctx.S=S;if(process.env.NOCMD){S.cmdr=[null,null];S.ships.forEach(x=>{x.flag=0})};if(process.env.TRACESQ){for(const q of S.sqs){let xv=q.x;Object.defineProperty(q,'x',{get(){return xv},set(v){if(v<-1)console.log('SQX',q.id,xv,'->',v,new Error().stack.split('\n').slice(2,7).join(' | '));xv=v},enumerable:true,configurable:true})}};if(process.env.TRACETURN){let tv=S.turn;Object.defineProperty(S,'turn',{get(){return tv},set(v){if(S.phase==='ship'&&S.round==+process.env.TRACETURN&&v!==tv)console.log('TURN',tv,'->',v,new Error().stack.split('\n').slice(2,6).join(' | '));tv=v},enumerable:true,configurable:true})};
+    S=A.newGame(cfg);ctx.S=S;if(process.env.NOCMD){S.cmdr=[null,null];S.ships.forEach(x=>{x.flag=0})};if(ONE&&ONE[0]!=='C'){S.cmdr=[null,null];S.ships.forEach(x=>{x.flag=0})};if(process.env.TRACESQ){for(const q of S.sqs){let xv=q.x;Object.defineProperty(q,'x',{get(){return xv},set(v){if(v<-1)console.log('SQX',q.id,xv,'->',v,new Error().stack.split('\n').slice(2,7).join(' | '));xv=v},enumerable:true,configurable:true})}};if(process.env.TRACETURN){let tv=S.turn;Object.defineProperty(S,'turn',{get(){return tv},set(v){if(S.phase==='ship'&&S.round==+process.env.TRACETURN&&v!==tv)console.log('TURN',tv,'->',v,new Error().stack.split('\n').slice(2,6).join(' | '));tv=v},enumerable:true,configurable:true})};
     let steps=0,stuck=0;while(S.phase!=='over'&&steps++<60000){
       let acted=false;
       const step=()=>{if(S.ask){const ap=S.ask.p;if(globalThis.aiStep(S,ap,LV[ap]))return true}
