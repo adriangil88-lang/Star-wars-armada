@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Armada Digital</title>
+<meta name="theme-color" content="#0b1020"><link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Armada">
+<link rel="stylesheet" href="css/style.css">
+</head><body>
+<div id="app">
+  <header id="top">
+    <button id="btnMenu" class="ic" title="Menú">☰</button>
+    <div id="phase"><b id="phaseName">—</b><span id="phaseSub"></span></div>
+    <div id="scoreBar"></div>
+    <button id="btn3d" class="ic" title="Vista 3D">3D</button><button id="btnFaq" class="ic" title="Reglas de esta acción">❓</button><button id="btnLog" class="ic" title="Historial">📜</button>
+  </header>
+  <main id="main">
+    <div id="boardWrap"><canvas id="board"></canvas><canvas id="board3d" class="hidden"></canvas>
+      <div id="toast"></div><div id="rivalTag" class="hidden"></div>
+      <div id="zoomBtns"><button id="zIn">+</button><button id="zOut">−</button><button id="zFit">⤢</button><button id="zRot" title="Girar mesa">⟳</button><button id="zCam" title="Cambiar cámara">🎥</button><button id="zTbl" class="hidden" title="Cambiar mesa">🗺</button></div>
+    </div>
+    <aside id="side"><div id="sheetGrip"></div><div id="panel"></div></aside>
+  </main>
+</div>
+<div id="overlay" class="hidden"></div>
+<script src="js/data.js"></script><script src="js/bars.js"></script><script src="js/geom.js"></script><script src="js/rules.js"></script><script src="js/objectives.js"></script><script src="js/commanders.js"></script><script src="js/upgrades.js"></script><script src="js/upgrades_cat.js"></script><script src="js/slots.js"></script><script src="js/aces.js"></script><script src="js/prompts.js"></script><script src="js/decisions.js"></script><script src="js/extra.js"></script><script src="js/raid.js"></script><script src="js/cmd2.js"></script><script src="js/aces2.js"></script><script src="js/upg2.js"></script><script src="js/obj2.js"></script><script src="js/final.js"></script><script src="js/final2.js"></script><script src="js/obj3.js"></script><script src="js/obj4.js"></script><script src="js/obj5.js"></script><script src="js/upg3.js"></script><script src="js/upg4.js"></script><script src="assets/upg_pack.js"></script><script src="js/audit2.js"></script><script src="js/dmg5.js"></script><script src="js/place6.js"></script><script src="js/obj6.js"></script><script src="js/objatk.js"></script><script src="js/onager.js"></script><script src="js/officers.js"></script><script src="js/moralo.js"></script>
+<script src="js/dpol.js"></script><script src="js/weights.js"></script><script src="js/weights_dec.js"></script><script src="js/ai.js"></script><script src="js/view3d.js"></script><script src="js/art.js"></script><script src="js/ui.js"></script><script src="js/ritr_data.js"></script><script src="js/ritr.js"></script><script src="js/ritr_bt.js"></script><script src="js/ritr_ui.js"></script><script src="js/ritr_ui2.js"></script><script src="js/ritr_ui3.js"></script><script src="js/ritr_ui4.js"></script><script src="js/ritr_ui5.js"></script><script src="js/ritr_ui6.js"></script><script src="js/ritr_ui7.js"></script><script src="js/ritr_ui8.js"></script><script src="js/ritr_ui9.js"></script><script src="js/tutorial.js"></script><script src="js/rrg_text.js"></script><script src="js/ux10.js"></script><script src="js/pdfview.js"></script><script src="js/replay.js"></script><script src="js/polish.js"></script><script src="js/offline.js"></script>
+</body></html>

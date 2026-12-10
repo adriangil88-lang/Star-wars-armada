@@ -1,0 +1,2 @@
+/* Política de decisiones aprendida (tools/train_dec.js + finalize_dec.js). 15962 partidas con exploración. */
+globalThis.DECSET={"zoneDmg":{"rear":-0.082,"laux":0.666,"raux":0.719},"sqPlace":{"#3":0.057,"#4":0.067,"#2":0.082},"stationDisc":{"#3":0.116,"#2":-0.053,"#5":0.093,"#4":-0.082},"dmgIC":{"#1":-0.133,"#2":0.143,"#3":0.384,"#4":0.54},"aceDieSet":{"#4":0.054},"ignPlace":{"m":0.062,"n":-0.081,"none":-0.054},"dmgCN2":{"sq":0.097,"rep":-0.16},"lumPick":{"#2":0.172},"assault":{"#1":0.076,"#3":-0.055,"#0":-0.082,"none":0.082}};
