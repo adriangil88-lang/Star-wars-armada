@@ -1,5 +1,5 @@
 /* Geometría en mm. Ángulo 0 = hacia arriba (−y). Giro positivo = horario (derecha). */
-const MM = { W:914.4, H:914.4, RANGE:[123.7,185.9,304.8], DIST:[70,124,186,245,304.8], SEG:62, CLICK:22.5*Math.PI/180, SQ_R:17.5, DIAL:0.16 };
+const MM = { W:914.4, H:914.4, RANGE:[123.7,185.9,304.8], DIST:[74.4,123.8,184.2,244.5,304.8], SEG:62, CLICK:22.5*Math.PI/180, SQ_R:17.5, DIAL:0.16 };
 MM.setWide=function(b){MM.W=b?1828.8:914.4;MM.H=914.4;MM.WIDE=!!b;MM.SHORT=false};MM.WIDE=false;MM.SHORT=false;
 /* RRG «Short Player Edges Setup»: los bordes de 3' pasan a ser los bordes de los jugadores; el área de preparación es TODA el área de juego y la zona de despliegue está a 2 reglas de rango (2×304.8 mm) del borde. Se modela con la mesa girada 90° (jugadores arriba/abajo). */
 MM.setShort=function(b){if(b){MM.W=914.4;MM.H=1828.8;MM.WIDE=false;MM.SHORT=true}else{MM.H=914.4;MM.SHORT=false}};
