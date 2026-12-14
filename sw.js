@@ -1,4 +1,4 @@
-const C='armada-v258';
+const C='armada-v259';
 /* Offline (v251): el núcleo (código) se precarga al instalar; el resto (cartas, 3D, PDFs) se guarda al jugar o con el botón «Descargar para jugar sin conexión».
    Estrategia: caché primero + actualización en segundo plano (stale-while-revalidate). Sin red → todo sale de la caché; las navegaciones caen en index.html. */
 const MIN=['./','index.html','manifest.webmanifest','css/style.css'];

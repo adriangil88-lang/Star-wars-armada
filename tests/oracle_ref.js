@@ -10,8 +10,15 @@ module.exports=function(A,viol,wrap,getCTX){
   const P=p=>C(p[0],p[1]);const cr=(a,b)=>a.x*b.y-a.y*b.x;
   const SEG=MM.SEG,CLICK=MM.CLICK;
   /* ---- movimiento (RRG «Ship Movement»: plantilla pegada a la proa; cada articulación gira ≤ su clic; la nave queda con la proa en el extremo) ---- */
-  function pose(s,speed,clicks){const d=SIZES[A.def(s).size],half=A.def(s).size==='huge'?0:d.l/2;let h=s.a;let p=add(C(s.x,s.y),sc(U(h),half));
-    for(let i=0;i<speed;i++){p=add(p,sc(U(h),SEG));h+=(clicks[i]||0)*CLICK}return {c:sub(p,sc(U(h),half)),a:h}}
+  /* Modelo rígido de la herramienta (RRG p.17): la nave conserva su posición respecto a las guías → c' = g_n + Rot(h−a)·(c − g_0); g_0 = guías en el lado `side`, a 0,78" del frente y a semianchura+0,32" del eje; paso 2,6265"≈66,71 mm (constantes del mod TTS, escritas aquí de forma independiente) */
+  const BACK=0.78*25.4,LAT=0.32*25.4;
+  function pose(s,speed,clicks,side){const d=SIZES[A.def(s).size],half=A.def(s).size==='huge'?0:d.l/2;const sd=side<0?-1:1;
+    const loc=(c,a,lx,ly)=>{const f=U(a),r=C(-f.y,f.x);return add(c,add(sc(r,lx),sc(f,ly)))}; // r = f girado +90° (derecha)
+    const off=C(sd*(d.w/2+LAT),half-BACK); // (derecha, adelante) en ejes de la nave
+    const c0=C(s.x,s.y);const g0=loc(c0,s.a,off.x,off.y);let h=s.a,g=g0;
+    for(let i=0;i<speed;i++){g=add(g,sc(U(h),SEG));h+=(clicks[i]||0)*CLICK}
+    if(!(speed>0))return {c:c0,a:s.a};
+    const f=U(h),r=C(-f.y,f.x);return {c:sub(g,add(sc(r,off.x),sc(f,off.y))),a:h}}
   function base(c,a,def){const d=SIZES[def.size],f=U(a),r=C(-f.y,f.x);const q=(lx,ly)=>add(c,add(sc(r,lx),sc(f,ly)));return [q(-d.w/2,d.l/2),q(d.w/2,d.l/2),q(d.w/2,-d.l/2),q(-d.w/2,-d.l/2)]}
   /* ---- polígonos convexos ---- */
   const area=p=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=cr(p[i],q)}return a/2};
@@ -48,14 +55,20 @@ module.exports=function(A,viol,wrap,getCTX){
     const movedOther=alive.some((x,i)=>x.x!==alivePos[i][0]||x.y!==alivePos[i][1]||x.a!==alivePos[i][2]);
     const lm=S.lastMove;if(!lm||Math.abs(lm.from.x-pre.x)>1e-9||Math.abs(lm.from.y-pre.y)>1e-9||lm.from.a!==pre.a)return r;const sp=lm.speed,clicks=lm.clicks||[];
     const sref=Object.assign(Object.create(Object.getPrototypeOf(s)),s,{x:pre.x,y:pre.y,a:pre.a});
-    const pr=pose(sref,sp,clicks);const e=Math.hypot(pr.c.x-lm.to.x,pr.c.y-lm.to.y),ea=Math.abs(Math.atan2(Math.sin(pr.a-lm.to.a),Math.cos(pr.a-lm.to.a)));
+    const pr=pose(sref,sp,clicks,lm.side);const e=Math.hypot(pr.c.x-lm.to.x,pr.c.y-lm.to.y),ea=Math.abs(Math.atan2(Math.sin(pr.a-lm.to.a),Math.cos(pr.a-lm.to.a)));
     if(e>0.01||ea>1e-6)viol('ORA-MOV','Oráculo/RRG Ship Movement: posición final = plantilla de velocidad v con clics por articulación','motor ('+lm.to.x.toFixed(2)+','+lm.to.y.toFixed(2)+') oráculo ('+pr.c.x.toFixed(2)+','+pr.c.y.toFixed(2)+') v'+sp+' clics '+clicks.join('/'),ctx);
+    // Herramienta (RRG p.17): la nave no puede acabar solapando la herramienta; si el lado usado solapa, debía usarse el otro
+    {const def0=A.def(s),spd=lm.speed;if(spd>0&&!(o&&o.speed!=null&&o.speed!==spd)){const toolHit=(side)=>{const pp=pose(sref,spd,clicks,side),bp=base(pp.c,pp.a,def0);const dd=SIZES[def0.size],half=def0.size==='huge'?0:dd.l/2,sd=side<0?-1:1;
+        let g=add(C(sref.x,sref.y),add(sc(C(-U(sref.a).y,U(sref.a).x),sd*(dd.w/2+0.32*25.4)),sc(U(sref.a),half-0.78*25.4)));let h=sref.a;
+        for(let i=0;i<=spd;i++){const f=U(h),r=C(-f.y,f.x),q=(lx,ly)=>add(g,add(sc(r,lx),sc(f,ly)));if(interArea(bp,[q(-7.5,-8.13),q(7.5,-8.13),q(7.5,64.3),q(-7.5,64.3)])>0.01)return true;
+          if(i<spd){g=add(g,sc(f,SEG));h+=(clicks[i]||0)*CLICK}}return false};
+      const used=lm.side<0?-1:1;if(toolHit(used)&&!toolHit(-used))viol('ORA-TOOL','Oráculo/RRG p.17: si la nave solapa la herramienta por un lado debe usarse el otro','lado '+used+' solapa y el otro no; v'+spd+' clics '+clicks.join('/'),ctx)}}
     // Solapar (RRG «Overlapping»): se usa la velocidad más alta ≤ la elegida sin solapar con otra nave (la nave se sitúa en la posición sin solape);
     const req=o&&o.speed!=null?o.speed:null,def=A.def(s);
-    const ovAt=(spd)=>{const pp=pose(sref,spd,clicks),bp=base(pp.c,pp.a,def);return alive.some(x=>interArea(bp,base(C(x.x,x.y),x.a,A.def(x)))>0.5)};
-    const mxA=(spd)=>{const pp=pose(sref,spd,clicks),bp=base(pp.c,pp.a,def);return Math.max(0,...alive.map(x=>interArea(bp,base(C(x.x,x.y),x.a,A.def(x)))))};
+    const ovAt=(spd)=>{const pp=pose(sref,spd,clicks,lm.side),bp=base(pp.c,pp.a,def);return alive.some(x=>interArea(bp,base(C(x.x,x.y),x.a,A.def(x)))>0.5)};
+    const mxA=(spd)=>{const pp=pose(sref,spd,clicks,lm.side),bp=base(pp.c,pp.a,def);return Math.max(0,...alive.map(x=>interArea(bp,base(C(x.x,x.y),x.a,A.def(x)))))};
     if(req!=null&&req>=sp){ // la velocidad final es la mayor sin solape
-      if(sp>0&&ovAt(sp)&&!s.destroyed&&!movedOther&&!alive.some(x=>x.destroyed)&&(process.env.OSNAP&&require('fs').writeFileSync('/tmp/ovl1_snap.json',JSON.stringify({snap:snapPre,o}))||1))viol('ORA-OVL1','Oráculo/RRG Overlapping: la nave no puede acabar encima de otra nave','solapa a v'+sp+' área '+mxA(sp).toFixed(3)+' other='+JSON.stringify(alive.filter(x=>interArea(base(pose(sref,sp,clicks).c,pose(sref,sp,clicks).a,def),base(C(x.x,x.y),x.a,A.def(x)))>0.5).map(x=>({x:x.x,y:x.y,a:x.a,sz:A.def(x).size,poly:A.basePoly(x),sat:globalThis.satOverlap(A.basePoly(s),A.basePoly(x))})))+' up='+(s.up||[]).map(u=>u.id)+' dmg='+s.dmg.map(c=>c.n+(c.up?'^':''))+' preOv='+JSON.stringify(preOv)+' navD='+(o&&o.navDial)+' preSpeed='+preSpeed+' req '+req+' pre='+JSON.stringify(pre)+' now='+JSON.stringify({x:s.x,y:s.y,a:s.a})+' clicks='+clicks+' '+s.key+' mv='+(s.moved)+' vs '+alive.filter(x=>interArea(base(pose(sref,sp,clicks).c,pose(sref,sp,clicks).a,def),base(C(x.x,x.y),x.a,A.def(x)))>0.5).map(x=>x.key).join(','),ctx);
+      if(sp>0&&ovAt(sp)&&!s.destroyed&&!movedOther&&!alive.some(x=>x.destroyed)&&(process.env.OSNAP&&require('fs').writeFileSync('/tmp/ovl1_snap.json',JSON.stringify({snap:snapPre,o}))||1))viol('ORA-OVL1','Oráculo/RRG Overlapping: la nave no puede acabar encima de otra nave','solapa a v'+sp+' área '+mxA(sp).toFixed(3)+' other='+JSON.stringify(alive.filter(x=>interArea(base(pose(sref,sp,clicks,lm.side).c,pose(sref,sp,clicks,lm.side).a,def),base(C(x.x,x.y),x.a,A.def(x)))>0.5).map(x=>({x:x.x,y:x.y,a:x.a,sz:A.def(x).size,poly:A.basePoly(x),sat:globalThis.satOverlap(A.basePoly(s),A.basePoly(x))})))+' up='+(s.up||[]).map(u=>u.id)+' dmg='+s.dmg.map(c=>c.n+(c.up?'^':''))+' preOv='+JSON.stringify(preOv)+' navD='+(o&&o.navDial)+' preSpeed='+preSpeed+' req '+req+' pre='+JSON.stringify(pre)+' now='+JSON.stringify({x:s.x,y:s.y,a:s.a})+' clicks='+clicks+' '+s.key+' mv='+(s.moved)+' vs '+alive.filter(x=>interArea(base(pose(sref,sp,clicks,lm.side).c,pose(sref,sp,clicks,lm.side).a,def),base(C(x.x,x.y),x.a,A.def(x)))>0.5).map(x=>x.key).join(','),ctx);
       for(let v=sp+1;v<=req;v++)if(!ovAt(v)&&mxA(v)<0.5){}else if(!ovAt(v)){viol('ORA-OVL2','Oráculo/RRG Overlapping: debe usar la mayor velocidad sin solapar','motor v'+sp+' pero v'+v+' no solapa (pedida '+req+') área máx. v'+(sp+1)+'='+mxA(sp+1).toFixed(3),ctx);break}}
     return r});
   /* ---- gancho: medición de ataque ---- */

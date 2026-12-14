@@ -583,14 +583,29 @@ A.maneuverOptions=function(s,navDial,navTok){ // velocidades posibles
   const sp=s.speed;const set=new Set([sp]);const ms=A.maxSpeed(s);
   const n=(navDial?1:0)+(navTok?1:0)+(s.freeSp?1:0)+(navTok&&!navDial&&s.madTok?1:0);for(let k=1;k<=n;k++){if(sp+k<=ms)set.add(sp+k);if(sp-k>=0)set.add(sp-k)}
   return [...set].filter(v=>v===0||A.def(s).speed[v]).sort((a,b)=>a-b)};
-A.poseAfter=function(s,speed,clicks){
-  const d=G.shipDims(A.def(s));let p=[s.x+Math.sin(s.a)*d.mo,s.y-Math.cos(s.a)*d.mo];let h=s.a;
-  for(let i=0;i<speed;i++){p=[p[0]+Math.sin(h)*MM.SEG,p[1]-Math.cos(h)*MM.SEG];h+=(clicks[i]||0)*MM.CLICK}
-  return {x:p[0]-Math.sin(h)*d.mo,y:p[1]+Math.cos(h)*d.mo,a:h}};
-A.path=function(s,speed,clicks){const d=G.shipDims(A.def(s));let p=[s.x+Math.sin(s.a)*d.mo,s.y-Math.cos(s.a)*d.mo];let h=s.a;const out=[p];
-  for(let i=0;i<speed;i++){p=[p[0]+Math.sin(h)*MM.SEG,p[1]-Math.cos(h)*MM.SEG];h+=(clicks[i]||0)*MM.CLICK;out.push(p)}return out};
+/* Herramienta de maniobra (RRG «Ship Movement», pp.17 y 8-9). Modelo rígido: las guías del primer segmento se insertan en las muescas de UN lado
+   del frente de la base; la nave se desliza y se coloca con sus muescas sobre las guías de la articulación de su velocidad, así que su posición
+   respecto a esas guías no cambia (la posición final depende del lado elegido). Medidas del mod de TTS (Valadian): paso de segmento 2,6265" = 66,71 mm,
+   guías a 0,78" del frente de la base y a (semianchura + 0,32") del eje. Nave enorme: las guías van en la base trasera (su frente = el centro). */
+A.TOOL={BACK:19.81,LAT:8.13,HT:7.5,ZB:8.13,ZF:64.3};
+A.guidePt=function(s,side){const d=G.shipDims(A.def(s)),F=G.fwd(s.a),R=G.rgt(s.a),e=d.mo-A.TOOL.BACK,l=(side<0?-1:1)*(d.w/2+A.TOOL.LAT);return [s.x+F[0]*e+R[0]*l,s.y+F[1]*e+R[1]*l]};
+A.toolChain=function(s,speed,clicks,side){side=side<0?-1:1;const d=G.shipDims(A.def(s));let p=A.guidePt(s,side),h=s.a;const fr=[{x:p[0],y:p[1],h}];
+  for(let i=0;i<speed;i++){p=[p[0]+Math.sin(h)*MM.SEG,p[1]-Math.cos(h)*MM.SEG];h+=(clicks[i]||0)*MM.CLICK;fr.push({x:p[0],y:p[1],h})}
+  const F=G.fwd(h),R=G.rgt(h),e=d.mo-A.TOOL.BACK,l=side*(d.w/2+A.TOOL.LAT);
+  return {x:p[0]-F[0]*e-R[0]*l,y:p[1]-F[1]*e-R[1]*l,a:h,frames:fr,side}};
+A.poseAfter=function(s,speed,clicks,side){if(!(speed>0))return {x:s.x,y:s.y,a:s.a};const c=A.toolChain(s,speed,clicks||[],side||1);return {x:c.x,y:c.y,a:c.a}};
+A.path=function(s,speed,clicks,side){return A.toolChain(s,speed,clicks||[],side||1).frames.map(f=>[f.x,f.y])};
+/* ¿la nave, en su posición final, solapa la herramienta? (RRG: solapar la herramienta obliga a usar el otro lado) */
+A.toolOverlap=function(s,speed,clicks,side){if(!(speed>0))return false;const c=A.toolChain(s,speed,clicks||[],side);const poly=G.basePoly({x:c.x,y:c.y,a:c.a},A.def(s));
+  const T=A.TOOL;for(const f of c.frames){const F=G.fwd(f.h),R=G.rgt(f.h);const q=(lx,ly)=>[f.x+R[0]*lx+F[0]*ly,f.y+R[1]*lx+F[1]*ly];
+    if(G.satOverlap(poly,[q(-T.HT,-T.ZB),q(T.HT,-T.ZB),q(T.HT,T.ZF),q(-T.HT,T.ZF)]))return true}return false};
+/* lados legales de la herramienta para un rumbo; la nave enorme no puede hacer un rumbo que solape por ambos lados */
+A.legalSides=function(s,speed,clicks){if(!(speed>0))return [1,-1];const ok=[1,-1].filter(sd=>!A.toolOverlap(s,speed,clicks,sd));return ok.length||!G.shipDims(A.def(s)).huge?(ok.length?ok:[1,-1]):[]};
+A.sidesDiffer=function(s,speed,clicks){return speed>0&&(clicks||[]).slice(0,speed).some(c=>c)};
 A.validateCourse=function(s,speed,clicks,boost){const y=A.yawList(s,speed,boost);if(speed!==0&&!A.def(s).speed[speed])return false;
-  for(let i=0;i<speed;i++)if(Math.abs(clicks[i]||0)>y[i])return false;return true};
+  for(let i=0;i<speed;i++)if(Math.abs(clicks[i]||0)>y[i])return false;
+  if(speed>0&&G.shipDims(A.def(s)).huge&&!A.legalSides(s,speed,clicks).length)return false; /* RRG p.8: rumbo que solapa la herramienta por ambos lados = maniobra ilegal */
+  return true};
 // ejecutar maniobra. opts: {speed, clicks, navDial, navTok, boost}
 A.maneuver=function(S,opts){const s=A.byId(S,S.act.ship);s.b2=opts&&opts.boost2!=null?opts.boost2:null;if(S.act.step==='done')return {err:'ya movida'};
   let navD=opts.navDial&&s.rev==='nav'&&!s.revUsed&&!s.dupDial,navT=opts.navTok&&s.toks.nav>0;
@@ -600,17 +615,18 @@ A.maneuver=function(S,opts){const s=A.byId(S,S.act.ship);s.b2=opts&&opts.boost2!
   if(!A.validateCourse(s,speed,clicks,boost))return {err:'rumbo inválido'};
   if(navD||navT){if(navD)s.revUsed=true;if(navT)s.toks.nav--;ev(S,'cmd',`${A.def(s).name} resuelve Navegar`,{who:s.owner});if(tsB&&A.tsNavUse)A.tsNavUse(S,s)}
   if(speed!==s.speed&&faceup(s,'Thruster Fissure')){A.damageSimple(S,s,1)}
+  const sides=A.legalSides(s,speed,clicks);const side=sides.includes(opts.side)?opts.side:sides[0]||1;
   const from={x:s.x,y:s.y,a:s.a};s.speed=speed;
   // solapamiento con naves → reducir velocidad
   let sp=speed,pose,overlapShip=null,ovFirst=null;
-  for(;sp>=0;sp--){pose=A.poseAfter(s,sp,clicks);const old={x:s.x,y:s.y,a:s.a};s.x=pose.x;s.y=pose.y;s.a=pose.a;
+  for(;sp>=0;sp--){pose=A.poseAfter(s,sp,clicks,side);const old={x:s.x,y:s.y,a:s.a};s.x=pose.x;s.y=pose.y;s.a=pose.a;
     const poly=A.basePoly(s);overlapShip=null;let best=1e9;
     for(const o of S.ships){if(o===s||o.destroyed)continue;if(G.satOverlap(poly,A.basePoly(o))){const dd=V.dist([o.x,o.y],[s.x,s.y]);if(dd<best){best=dd;overlapShip=o}}}
     if(overlapShip&&!ovFirst)ovFirst=overlapShip; /* RRG: la carta de daño se reparte aunque la velocidad reducida ya no solape (la nave más cercana que solapó) */
     if(!overlapShip||sp===0)break;s.x=old.x;s.y=old.y;s.a=old.a}
   if(!overlapShip&&ovFirst)overlapShip=ovFirst;
   s.moved=true;
-  const hist={from,to:{x:s.x,y:s.y,a:s.a},speed:sp,clicks};S.lastMove=hist;
+  const hist={from,to:{x:s.x,y:s.y,a:s.a},speed:sp,clicks,side};S.lastMove=hist;
   ev(S,'move',`${A.def(s).name} se mueve a velocidad ${sp}${clicks.some(c=>c)?' (guiñada '+clicks.slice(0,sp).join('/')+')':''}`,{who:s.owner,id:s.id,from,to:hist.to});
   const poly=A.basePoly(s);
   // escuadrones solapados

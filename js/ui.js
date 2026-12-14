@@ -223,13 +223,15 @@ function drawDeployPreview(){const S=UI.S;const d=UI.dep;if(!S||S.phase!=='deplo
   if(A.isShip(o)){const bad=A.canDeployHere(S,o,d.x,d.y,d.a);const dm=G_dims(A.def(o));ctx.translate(d.x,d.y);ctx.rotate(d.a);ctx.fillStyle=bad?'#ff5d73':'#7cffc4';ctx.fillRect(-dm.w/2,-dm.l/2,dm.w,dm.l);ctx.strokeStyle='#fff';ctx.lineWidth=2/UI.v.k;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-dm.l/2-20);ctx.stroke()}
   else{const bad=A.canDeploySq(S,o,d.x,d.y);ctx.beginPath();ctx.arc(d.x,d.y,MM.SQ_R,0,6.29);ctx.fillStyle=bad?'#ff5d73':'#7cffc4';ctx.fill()}
   ctx.restore()}
+function manSide(s){const m=UI.man;if(!m)return 1;const L=A.legalSides(s,m.speed,(m.clicks||[]).slice(0,m.speed));return L.includes(m.side)?m.side:(L[0]||1)}
+UI.manSide=manSide;
 function drawManeuverPreview(){const S=UI.S;if(!S||!S.act||S.act.step!=='move'||!UI.man||me()===null||S.players[me()].ai)return;
   const s=A.byId(S,S.act.ship);const m=UI.man;const clicks=m.clicks.slice(0,m.speed);
-  const path=A.path(s,m.speed,clicks);ctx.save();ctx.strokeStyle='#7cffc4';ctx.lineWidth=3/UI.v.k;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
+  const side=manSide(s);const path=A.path(s,m.speed,clicks,side);ctx.save();ctx.strokeStyle='#7cffc4';ctx.lineWidth=3/UI.v.k;ctx.beginPath();path.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();
   for(const p of path){ctx.fillStyle='#7cffc4';ctx.beginPath();ctx.arc(p[0],p[1],3/UI.v.k*1.6,0,6.29);ctx.fill()}
-  const pose=A.poseAfter(s,m.speed,clicks);const sv={x:s.x,y:s.y,a:s.a};
+  const pose=A.poseAfter(s,m.speed,clicks,side);const sv={x:s.x,y:s.y,a:s.a};
   const ghost={...s,x:pose.x,y:pose.y,a:pose.a};ctx.globalAlpha=0.55;
-  const poly=A.basePoly(ghost);let bad=false;for(const o of S.ships)if(o!==s&&!o.destroyed&&satOverlap(poly,A.basePoly(o)))bad=true;if(poly.some(p=>p[0]<0||p[1]<0||p[0]>MM.W||p[1]>MM.H))bad=true;
+  const poly=A.basePoly(ghost);let bad=!A.legalSides(s,m.speed,clicks).length;for(const o of S.ships)if(o!==s&&!o.destroyed&&satOverlap(poly,A.basePoly(o)))bad=true;if(poly.some(p=>p[0]<0||p[1]<0||p[0]>MM.W||p[1]>MM.H))bad=true;
   const dm=G_dims(A.def(s));ctx.translate(pose.x,pose.y);ctx.rotate(pose.a);ctx.fillStyle=bad?'#ff5d73':'#7cffc4';ctx.fillRect(-dm.w/2,-dm.l/2,dm.w,dm.l);
   // arcos fantasma
   ctx.globalAlpha=0.9;ctx.strokeStyle='#fff';ctx.lineWidth=1/UI.v.k;ctx.beginPath();const O=[0,-dm.oy];for(const [x,y] of arcPts(dm)){ctx.moveTo(O[0],O[1]);ctx.lineTo(x,y)}ctx.stroke();ctx.restore()}
@@ -385,7 +387,12 @@ function maneuverPanel(S,s){
   if(m.speed===0&&(m.navDial||m.navTok)&&A.hasUp&&A.hasUp(s,'rakehell'))h+=`<div class="row" style="margin-top:6px"><span class="mut small">Rakehell: girar en el sitio</span>${[[-1,'↺'],[0,'—'],[1,'↻']].map(([v,l])=>`<button class="b sm ${(m.rake||0)===v?'pri':''}" data-act="manRake" data-v="${v}">${l}</button>`).join('')}</div>`;
   h+=`<div class="col" style="margin-top:8px">`;
   for(let i=0;i<m.speed;i++){const c=m.clicks[i]||0;h+=`<div class="row"><span class="mut small" style="width:78px">Articulación ${i+1}</span><button class="b sm" data-act="manClick" data-i="${i}" data-d="-1" ${c<=-yl[i]?'disabled':''}>◀</button><b style="min-width:60px;text-align:center">${c===0?'recto':(c<0?'izq ':'der ')+Math.abs(c)}</b><button class="b sm" data-act="manClick" data-i="${i}" data-d="1" ${c>=yl[i]?'disabled':''}>▶</button><span class="mut small">máx ${yl[i]}</span></div>`}
-  h+=`</div><div class="row stkrow" style="margin-top:10px">${btn('manGo','Ejecutar maniobra','pri')}</div>`;return h}
+  h+=`</div>`;
+  {const cl=m.clicks.slice(0,m.speed),L=A.legalSides(s,m.speed,cl);
+   if(A.sidesDiffer(s,m.speed,cl)&&L.length>1){const sd=manSide(s);h+=`<div class="row" style="margin-top:8px"><span class="mut small">Lado de la herramienta</span><button class="b sm ${sd<0?'pri':''}" data-act="manSide" data-v="-1">◀ Izquierda</button><button class="b sm ${sd>0?'pri':''}" data-act="manSide" data-v="1">Derecha ▶</button></div><div class="mut small">Por dentro del giro la nave gira más cerrado; por fuera avanza más en la dirección del giro (RRG: eliges el lado si ninguno solapa la herramienta).</div>`}
+   else if(m.speed>0&&A.sidesDiffer(s,m.speed,cl)&&L.length===1)h+=`<div class="mut small" style="margin-top:6px">La nave solaparía la herramienta por el lado ${L[0]<0?'derecho':'izquierdo'}: se usa el lado ${L[0]<0?'izquierdo':'derecho'} (RRG).</div>`;
+   else if(m.speed>0&&!L.length)h+=`<div class="small" style="margin-top:6px;color:#ff9bb0">Maniobra ilegal: la nave enorme solapa la herramienta por ambos lados (RRG p.8). Elige otro rumbo.</div>`}
+  h+=`<div class="row stkrow" style="margin-top:10px">${btn('manGo','Ejecutar maniobra','pri')}</div>`;return h}
 function sqPanel(S,p){
   if(S.sqAct)return `<div class="card"><h3>Escuadrón activo</h3>${sqActivationPanel(S,p)}</div>`;
   const un=S.sqs.filter(q=>q.owner===p&&!q.destroyed&&!q.activated);
@@ -479,9 +486,10 @@ function act(a,el){
   case 'manSpeed':{UI.man.speed=+d.v;UI.man.clicks=[];UI.man.boost=null;UI.man.boost2=null;UI.dirty=true;return render()}
   case 'manBoost2':{UI.man.boost2=+d.i;UI.dirty=true;return render()}
   case 'manBoost':{UI.man.boost=UI.man.boost===+d.i?null:+d.i;UI.dirty=true;return render()}
+  case 'manSide':{UI.man.side=+d.v;UI.dirty=true;return render()}
   case 'manClick':{const m=UI.man;const i=+d.i;m.clicks[i]=(m.clicks[i]||0)+(+d.d);UI.dirty=true;return render()}
   case 'manRake':{UI.man.rake=+d.v;UI.dirty=true;return render()}
-  case 'manGo':{const m=UI.man;r=A.maneuver(S,{speed:m.speed,clicks:m.clicks,navDial:m.navDial,navTok:m.navTok,boost:m.boost,boost2:m.boost2,rake:m.rake||0});if(r.err)return toast(r.err);UI.man=null;return done()}
+  case 'manGo':{const m=UI.man;r=A.maneuver(S,{side:manSide(A.byId(S,S.act.ship)),speed:m.speed,clicks:m.clicks,navDial:m.navDial,navTok:m.navTok,boost:m.boost,boost2:m.boost2,rake:m.rake||0});if(r.err)return toast(r.err);UI.man=null;return done()}
   case 'endAct':{r=A.endActivation(S);if(r.err)toast(r.err);UI.sel=null;return done()}
   case 'pickDie':{UI.pickDie=UI.pickDie===d.k?null:d.k;return render()}
   case 'dieClick':return;

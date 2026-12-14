@@ -89,10 +89,10 @@ function enemyReply(Sp,e,lvl){
   let sp;try{sp=A.maneuverOptions(e,false,false)}catch(x){return null}
   const cs=[];for(const v of sp){let yl;try{yl=A.yawList(e,v,null)}catch(x){continue}const combos=[[]];
     for(let i=0;i<v;i++){const nxt=[];for(const c of combos)for(let k=-yl[i];k<=yl[i];k++)nxt.push([...c,k]);combos.splice(0,combos.length,...nxt)}
-    for(const c of combos)cs.push({v,c})}
+    for(const c of combos)for(const sd of (A.sidesDiffer(e,v,c)?[1,-1]:[1]))cs.push({v,c,sd})}
   if(!cs.length)return null;
   const step=Math.max(1,Math.ceil(cs.length/24));let bs=-1e9,best=null;
-  for(let i=0;i<cs.length;i+=step){const {v,c}=cs[i];let ps;try{ps=A.poseAfter(e,v,c)}catch(x){continue}
+  for(let i=0;i<cs.length;i+=step){const {v,c,sd}=cs[i];let ps;try{ps=A.poseAfter(e,v,c,sd)}catch(x){continue}
     const sc=dot(W(e.owner,lvl),features(Sp,e,{...ps}));if(sc>bs){bs=sc;best={x:ps.x,y:ps.y,a:ps.a,speed:v}}}
   return best}
 /* Elección de maniobra para la nave activa */
@@ -106,11 +106,11 @@ function chooseManeuver(S,lvl){
       const boosts=useD?[-1,...Array.from({length:sp},(_,i)=>i)]:[-1];
       for(const b of boosts){const yl=A.yawList(s,sp,b<0?null:b);const combos=[[]];
         for(let i=0;i<sp;i++){const nxt=[];for(const c of combos)for(let k=-yl[i];k<=yl[i];k++)nxt.push([...c,k]);combos.splice(0,combos.length,...nxt)}
-        for(const c of combos){opts.push({speed:sp,clicks:c,navDial:useD&&(sp!==s.speed||b>=0),navTok:useT&&sp!==s.speed,boost:b<0?null:b})}}}}
+        for(const c of combos){const L=A.legalSides(s,sp,c);if(!L.length)continue;const sds=A.sidesDiffer(s,sp,c)?L:[L[0]];for(const sd of sds)opts.push({speed:sp,clicks:c,side:sd,navDial:useD&&(sp!==s.speed||b>=0),navTok:useT&&sp!==s.speed,boost:b<0?null:b})}}}}
   // quitar opciones que gastan comando sin cambiar nada
   let best=null,bs=-1e9;
   for(const o of opts){if(o.speed===s.speed&&!o.navDial&&!o.navTok||true){
-    const pose=A.poseAfter(s,o.speed,o.clicks);const f=features(S,s,{...pose});let sc=dot(W(s.owner,lvl),f)+noise(S,lvl);
+    const pose=A.poseAfter(s,o.speed,o.clicks,o.side);const f=features(S,s,{...pose});let sc=dot(W(s.owner,lvl),f)+noise(S,lvl);
     if(o.navDial||o.navTok)sc-=0.05;o._pose=pose;o._sc=sc;o._f=f;if(sc>bs){bs=sc;best=o}}}
   if(lvl==='train'&&G.AIREC&&opts.length>1){ // exploración por muestreo softmax; se registra (f elegido − f esperado) para el gradiente de política
     const tau=G.AITAU||0.3,mx=bs;let z=0;const ps=opts.map(o=>{const e=Math.exp((o._sc-mx)/tau);z+=e;return e});let r=S.rn()*z,ci=0;for(;ci<opts.length-1;ci++){r-=ps[ci];if(r<=0)break}
@@ -121,7 +121,7 @@ function chooseManeuver(S,lvl){
     if(top.length>1){let bb=-1e9;
       for(const o of top){let tot=0,n=0;
         for(let m=0;m<M;m++){let c;try{c=A.clone(S)}catch(x){break}
-          try{const r=A.maneuver(c,{speed:o.speed,clicks:o.clicks,navDial:o.navDial,navTok:o.navTok,boost:o.boost});if(r&&r.err)break;
+          try{const r=A.maneuver(c,{side:o.side,speed:o.speed,clicks:o.clicks,navDial:o.navDial,navTok:o.navTok,boost:o.boost});if(r&&r.err)break;
             rollout(c,2);tot+=matValue(c,s.owner);n++}catch(x){break}}
         const sc=(n?tot/n:-1e3)+0.15*o._sc+(o.navDial||o.navTok?0:0.01);if(sc>bb){bb=sc;best=o}}}}
   return best}

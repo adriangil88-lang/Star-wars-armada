@@ -6,15 +6,30 @@
 const A=()=>G.Armada;
 const H={};
 function isAI(S,p){return !!(S.players[p]&&S.players[p].ai)}
-function push(S,q){S.askQ=S.askQ||[];if(S.ask)S.askQ.push(q);else S.ask=q}
+/* RRG p.6 «Effect Use and Timing»: si dos o más efectos de un mismo jugador tienen el mismo momento, ese jugador los resuelve en el orden que quiera;
+   si ambos jugadores tienen efectos con el mismo momento, el primer jugador resuelve primero los suyos.
+   «Mismo momento» = decisiones creadas en el mismo paso del motor (q.tk). Con varias de un jugador humano se pregunta el orden. */
+function human(S,p){return !isAI(S,p)}
+function group(S){const h=S.ask;if(!h||h.kind==='order'||h.ordered||!H[h.kind]||h.tk==null||!human(S,h.p))return;
+  const q=S.askQ||[];const sib=q.filter(x=>x.tk===h.tk&&x.p===h.p&&x.kind!=='order'&&H[x.kind]&&!x.ordered);if(!sib.length)return;
+  S.askQ=q.filter(x=>!sib.includes(x));const grp=[h,...sib];
+  S.ask={kind:'order',p:h.p,tk:h.tk,ordered:true,noSkip:true,id:(S.nextPromptId=(S.nextPromptId||0)+1),title:'Varios efectos con el mismo momento (RRG p.6): elige cuál resuelves primero',data:{grp},opts:grp.map((x,i)=>({id:String(i),label:x.title}))}}
+function push(S,q){S.askQ=S.askQ||[];q.tk=S.tkN|0;
+  if(!S.ask){S.ask=q;return}
+  if(S.ask.kind==='order'&&S.ask.tk===q.tk&&S.ask.p===q.p&&H[q.kind]){S.ask.data.grp.push(q);S.ask.opts.push({id:String(S.ask.data.grp.length-1),label:q.title});return}
+  /* primer jugador primero: sus efectos del mismo momento pasan delante de los del otro jugador */
+  if(S.ask.tk===q.tk&&S.ask.kind!=='order'&&S.first!=null&&q.p===S.first&&S.ask.p!==S.first&&!S.ask.ordered){S.askQ.unshift(S.ask);S.ask=q;group(S);return}
+  S.askQ.push(q);group(S)}
 function prompt(S,q){
   q.opts=(q.opts||[]).slice();q.id=(S.nextPromptId=(S.nextPromptId||0)+1);
   if(!q.multi&&!q.noSkip&&!q.opts.some(o=>o.id==='none'))q.opts.push({id:'none',label:'No usar'});
   push(S,q);return q}
 function resolve(S,q,sel){const h=H[q.kind];if(h&&h.apply)h.apply(S,q,sel.filter(x=>x!=='none'))}
 function install(){const Ar=A();if(Ar._prompts)return;Ar._prompts=1;Ar.promptH=H;Ar.prompt=prompt;
+  H.order={apply(S,q,sel){const g=q.data.grp,i=+sel[0]||0,ch=g[i];if(!ch)return;ch.ordered=true;S.askQ=[ch,...g.filter((_,k)=>k!==i),...(S.askQ||[])]},ai(S,q){return ['0']}};
+  const na0=Ar.nextAsk;Ar.nextAsk=function(S){na0.call(this,S);group(S)};
   const ans=Ar.answer,aia=Ar.aiAnswer;
-  Ar.answer=function(S,id){const q=S.ask;if(!q||!H[q.kind])return ans.call(this,S,id);
+  Ar.answer=function(S,id){S.tkN=(S.tkN|0)+1;const q=S.ask;if(!q||!H[q.kind])return ans.call(this,S,id);
     const sel=String(id==null?'':id).split(',').filter(x=>x!==''&&!(q.multi&&x==='none'));const ok=new Set(q.opts.map(o=>o.id));
     if(!sel.length&&!(q.multi&&!q.multi.min))return {err:'respuesta no válida'};
     if(sel.some(x=>!ok.has(x)))return {err:'respuesta no válida'};
@@ -23,7 +38,8 @@ function install(){const Ar=A();if(Ar._prompts)return;Ar._prompts=1;Ar.promptH=H
   Ar.aiAnswer=function(S){const q=S.ask;if(!q||!H[q.kind])return aia.call(this,S);let r=H[q.kind].ai?H[q.kind].ai(S,q):'none';if(Ar.dpAnswer)r=Ar.dpAnswer(S,q,r);const okIds=new Set(q.opts.map(o=>o.id));if(Array.isArray(r)){r=r.filter(x=>okIds.has(x));if(q.multi&&r.length<(q.multi.min||0))for(const o of q.opts){if(r.length>=q.multi.min)break;if(!r.includes(o.id))r.push(o.id)}}else if(r!=null&&!okIds.has(r))r='none';return Array.isArray(r)?(r.length?r.join(','):'none'):(r==null?'none':r)};
   // mientras haya una decisión pendiente no se puede avanzar la partida
   for(const f of ['atkAction','sqMove','sqEnd','sqPass','sqActivate','sqActivateCmd','passTurn','maneuver','repair','cmdSquadron','startAttackPhase','dialToToken']){const o=Ar[f];if(typeof o!=='function')continue;
-    Ar[f]=function(S,...a){if(S&&S.ask)return {err:'hay una decisión pendiente'};return o.call(this,S,...a)}}
+    Ar[f]=function(S,...a){if(S&&S.ask)return {err:'hay una decisión pendiente'};if(S)S.tkN=(S.tkN|0)+1;return o.call(this,S,...a)}}
+  for(const f of ['endActivation','activate','startAttack','skipAttacks','setDials','nextDial']){const o=Ar[f];if(typeof o!=='function')continue;Ar[f]=function(S,...a){if(S)S.tkN=(S.tkN|0)+1;return o.apply(this,[S,...a])}}
   // pregunta a una persona, o respuesta inmediata si juega la IA. Devuelve true si se ha creado una pregunta humana.
   Ar.decide=function(S,q){if(isAI(S,q.p)){const h=H[q.kind];let sel=h&&h.ai?h.ai(S,q):[];if(Ar.dpAnswer)sel=Ar.dpAnswer(S,q,sel);resolve(S,q,Array.isArray(sel)?sel:(sel&&sel!=='none'?[sel]:[]));return false}
     prompt(S,q);return true};

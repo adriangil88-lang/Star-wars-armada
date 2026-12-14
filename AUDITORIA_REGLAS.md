@@ -208,3 +208,8 @@ Se escribió `tests/oracle_ref.js` como segunda implementación de la geometría
 - Abierto: tipos de escuadrón en cursiva completa (solo Falcon), orden de efectos simultáneos, herramienta de maniobra de naves enormes, bonificación Demonstration of Force.
 - v256: constructor: segundo par de tipo en cursiva completa (Slave I). Verificadas las 65 cartas únicas con sus imágenes. Raddus/BCC/Slicer/Rhymer conformes.
 - v257: G7-X / Grav Shift Reroute: ficha antes del despliegue, velocidad 0 al desplegar, elección 9×9, obstáculos después (tests/ru_deploy.js). Herramienta de maniobra de naves enormes: intentado y revertido (sin geometría fiable).
+
+## 25.ª pasada (v259): herramienta de maniobra y orden de efectos
+- Herramienta de maniobra con modelo rígido y lado elegible (RRG p.17, pp.8-9). `A.toolChain/legalSides/toolOverlap`; oráculo independiente ORA-MOV (con lado) y ORA-TOOL; `tests/ru_tool.js`, `tests/tl1.js`.
+- Orden de efectos simultáneos del mismo jugador (RRG p.6): popup de orden; primer jugador primero. `tests/ru_order.js`.
+- Paso de segmento 62 → 66,71 mm y Distancia 1 70 → 74,4 mm (mod de TTS).

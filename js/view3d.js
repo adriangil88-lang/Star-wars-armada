@@ -204,7 +204,7 @@ function dieR(n,yaw){const up=[0,1,0],ax=cross(n,up),sn=Math.hypot(ax[0],ax[1],a
   for(let col=0;col<3;col++)for(let r=0;r<3;r++){let v=0;for(let k=0;k<3;k++)v+=Y[k*3+r]*Q[col*3+k];R[col*4+r]=v}R[15]=1;return R}
 
 function drawRulers(VP,S,X,Z){const M=V3.idx.misc;if(S.atk)return;
-  if(S.act&&S.act.step==='move'&&UI.man&&UI.man.speed>0&&!S.players[S.act.ship!=null?Armada.byId(S,S.act.ship).owner:0].ai){const sh=Armada.byId(S,S.act.ship),sp=UI.man.speed,cl=UI.man.clicks.slice(0,sp),path=Armada.path(sh,sp,cl),K=MM.SEG/2.6265;let h=sh.a;
+  if(S.act&&S.act.step==='move'&&UI.man&&UI.man.speed>0&&!S.players[S.act.ship!=null?Armada.byId(S,S.act.ship).owner:0].ai){const sh=Armada.byId(S,S.act.ship),sp=UI.man.speed,cl=UI.man.clicks.slice(0,sp),path=Armada.path(sh,sp,cl,UI.manSide?UI.manSide(sh):1),K=MM.SEG/2.6265;let h=sh.a;
     gl.disable(gl.CULL_FACE);for(let i=0;i<sp;i++){const nm=i===0?'nav_start':i===sp-1?'nav_end':'nav_mid',inf=M[nm],m=inf&&model(inf);if(m){const cz=(m.mn[2]+m.ext[2]/2)*K,sx=Math.sin(h),sz=-Math.cos(h);
         drawModel(m,solid(255,224,102),path[i][0]+sx*cz-X,0.2,path[i][1]+sz*cz-Z,Math.atan2(sx,-Math.cos(h)),K,0.9,[0,0,0],VP)}h+=(cl[i]||0)*MM.CLICK}gl.enable(gl.CULL_FACE);return}
   const u=UI.sel!=null?Armada.byId(S,UI.sel):(S.act?Armada.byId(S,S.act.ship):null);

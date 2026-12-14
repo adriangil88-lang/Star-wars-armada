@@ -863,8 +863,8 @@ R.promptH.u5landoDice={apply(S,q,sel){const a=S.atk;if(!a)return;let n=0;for(con
  const raC9=R.reactAvail;R.reactAvail=function(S,tgt,a,t){if(R.isShip(tgt)&&has(tgt,'sanalaor')&&tgt.speed>=2&&a&&a.step==='def'&&!a.evadeDone&&t.t!=='evade'&&t.st!=='gone')return true;return raC9?raC9.call(this,S,tgt,a,t):false};
  /* Rakehell: Navegar a velocidad 0 → 1 clic de guiñada en el sitio */
  const mvC9=R.maneuver;R.maneuver=function(S,opts){const s=R.byId(S,S.act&&S.act.ship);const nav=s&&((opts.navDial&&s.rev==='nav'&&!s.revUsed)||(opts.navTok&&s.toks.nav>0));const rk=s&&opts&&opts.speed===0&&opts.rake&&has(s,'rakehell')&&nav?Math.sign(opts.rake):0;const a0=s&&s.a;
-  const r=mvC9.call(this,S,opts);if(r&&!r.err&&rk&&!s.destroyed){s.a=a0+rk*M.CLICK;
-   if(S.ships.some(o=>o!==s&&!o.destroyed&&G.satOverlap(R.basePoly(s),R.basePoly(o))))s.a=a0;else ev(S,s.owner,`${R.def(s).name}: Rakehell gira 1 clic sin moverse`)}return r};
+  const r=mvC9.call(this,S,opts);if(r&&!r.err&&rk&&!s.destroyed){const x0=s.x,y0=s.y;const g=R.guidePt(s,rk),dl=rk*M.CLICK,cs=Math.cos(dl),sn=Math.sin(dl),vx=x0-g[0],vy=y0-g[1];s.a=a0+dl;s.x=g[0]+vx*cs-vy*sn;s.y=g[1]+vx*sn+vy*cs; /* RRG p.17: maniobra de velocidad 0 con guiñada: la nave gira sobre las guías del lado de la guiñada */
+   if(S.ships.some(o=>o!==s&&!o.destroyed&&G.satOverlap(R.basePoly(s),R.basePoly(o)))){s.a=a0;s.x=x0;s.y=y0}else ev(S,s.owner,`${R.def(s).name}: Rakehell gira 1 clic sobre las guías de la herramienta (sin avanzar)`)}return r};
  /* Sunder: crítico azul o negro → descarta la carta para descartar una mejora del defensor */
  const SUT=['offret','ion','ord','turbo','wteam'];
  R.promptH.u6sun={apply(S,q,sel){const s=R.byId(S,q.data.ship),t=R.byId(S,q.data.tgt);if(!s||!t||!sel.length||sel[0]==='no'||sel[0]==='none')return;const ci=s.up.findIndex(u=>u.id==='sunder');const ui=(t.up||[]).findIndex(u=>u.id===sel[0]);if(ci<0||ui<0)return;s.up.splice(ci,1);const g=t.up.splice(ui,1)[0];ev(S,s.owner,`Sunder: se descarta para descartar ${(G.UPG[g.id]||{}).name||g.id} de ${R.def(t).name}`)},
