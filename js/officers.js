@@ -109,12 +109,44 @@ R.activate=function(S,id){if(S.bailForce){const f=R.byId(S,S.bailForce);if(!f||f
    antiescuadrón (máx. Snipe 3) hasta el final de su activación.» (texto de la base de datos online; antes llevaba un efecto inventado). */
 (function(G){const R=G.Armada;if(!R||R._ahs)return;R._ahs=1;const ev=R.ev;
  const T="Escuadrón: cada uno de hasta 3 escuadrones no únicos que actives gana Snipe 1 por cada dado de su armamento antiescuadrón (máximo Snipe 3) hasta el final de su activación.";
- const u=G.UPG.ahsokatano;if(u){u.txt=T;u.pts=6;u.impl=true;u.partial=false;u.type='officer'}
+ /* v260: son DOS cartas distintas (mod de TTS y wiki): «Ahsoka Tano» Rebelde (2 pts; descarta una ficha de comando; id ahsokatano, upg4.js) y «Ahsoka Tano» República (6 pts; Snipe; id ahsokatanorep). Antes se fusionaron en un único id y se aplicaban los dos efectos. */
+ if(!G.UPG.ahsokatanorep)G.UPG.ahsokatanorep={id:'ahsokatanorep',name:'Ahsoka Tano',type:'officer',pts:6,fac:['republic'],txt:T,img:'',impl:true,cat:true,partial:false,unique:true};
+ { const r=G.UPG.ahsokatano;if(r){r.pts=2;r.fac=['rebel']} }
  const sac=R.sqActivateCmd;R.sqActivateCmd=function(S,id){const r=sac.call(this,S,id);const c=S.cmdSq;
   if(r&&r.ok&&c){const s=R.byId(S,c.ship),q=R.byId(S,id);c.ahs=c.ahs||0;
-   if(s&&q&&c.ahs<3&&(s.up||[]).some(x=>x.id==='ahsokatano')&&!(G.SQUADS[q.key]&&G.SQUADS[q.key].uniq)){const as=R.sdef(q).as||{};const n=Math.min(3,(as.b||0)+(as.k||0)+(as.r||0));
+   if(s&&q&&c.ahs<3&&(s.up||[]).some(x=>x.id==='ahsokatanorep')&&!(G.SQUADS[q.key]&&G.SQUADS[q.key].uniq)){const as=R.sdef(q).as||{};const n=Math.min(3,(as.b||0)+(as.k||0)+(as.r||0));
     if(n>0){q.snipeAdd=n;c.ahs++;ev(S,s.owner,`${R.sdef(q).name}: Ahsoka Tano le da Snipe ${n} hasta el final de su activación`)}}}
   return r};
  const se=R.sqEnd;R.sqEnd=function(S){const a=S.sqAct;const q=a&&R.byId(S,a.id);const r=se.call(this,S);if(r&&r.ok&&q)q.snipeAdd=0;return r};
 })(globalThis);
+(function(G){const U=G.UPG||{};if(U.mercymission)U.mercymission.fac=['republic'];if(U.jedihostage)U.jedihostage.fac=['separatist'];if(U.shrivsurgaav)U.shrivsurgaav.name='Shriv Suurgav'; /* v260: facciones por el emblema de la carta; nombre real de la carta */
+})(globalThis);
 (function(G){const u=G.UPG&&G.UPG.clonecmdrwolffe;if(u)u.txt="Escuadrón: puedes agotar esta carta. Si lo haces: hasta 3 escuadrones sin Adept que actives ganan Assault hasta el final de su activación, y cada escuadrón que actives con la palabra clave Assault impresa puede gastar un dado con icono de impacto o precisión para resolver el efecto de Assault. Puedes gastar fichas de esta carta para prepararla.";})(globalThis);
+
+/* v260: cartas que figuran en el mod de TTS (defs/cards) y faltaban en el motor. Texto: wiki de Armada (sin imagen local: marcadas como no verificadas contra la carta). */
+(function(G){const R=G.Armada;if(!R||R._v260)return;R._v260=1;const ev=R.ev,M=G.MM,has=(s,id)=>(s.up||[]).some(u=>u.id===id);
+ const add=(c)=>{if(!G.UPG[c.id])G.UPG[c.id]=Object.assign({img:'',impl:true,cat:true,partial:false,unverified:true},c)};
+ /* Admiral Ozzel (Oficial, Imperio, 2 pts): «Al inicio de la primera ronda, puedes ejecutar una maniobra de velocidad 1.» */
+ add({id:'admiralozzelofc',name:'Admiral Ozzel',type:'officer',pts:2,fac:['empire'],unique:true,txt:'Al inicio de la primera ronda, puedes ejecutar una maniobra de velocidad 1 con la nave equipada.'});
+ /* Darth Vader (Equipo de abordaje / Retrofit ofensivo, Imperio, 3 pts) */
+ add({id:'darthvaderwt',name:'Darth Vader',type:'wtor',pts:3,fac:['empire'],unique:true,txt:'Al revelar un comando, puedes descartar un dial o ficha de Escuadrón y esta carta para elegir 1 nave enemiga a alcance cercano: elige y descarta 1 carta de mejora que no sea [Comandante] equipada a esa nave.'});
+ const P=R.promptH;
+ P.ozzelAsk={apply(S,q,sel){if(sel[0]!=='yes')return;const s=R.byId(S,q.data.ship);if(!s||s.destroyed)return;const y=(R.yawList(s,1,null)||[0])[0]|0;const o=[{id:'0',label:'Recto'}];if(y>0)o.push({id:'-1',label:'Giro a la izquierda'},{id:'1',label:'Giro a la derecha'});
+   R.decide(S,{p:q.p,kind:'ozzelDir',title:`${R.def(s).name}: Admiral Ozzel — maniobra a velocidad 1`,data:{ship:s.id},opts:o,multi:{min:1,max:1},noSkip:true})},ai(){return ['yes']}};
+ P.ozzelDir={apply(S,q,sel){const s=R.byId(S,q.data.ship);if(!s||s.destroyed)return;const sp0=s.speed,mv0=s.moved,act0=S.act;S.act={ship:s.id,step:'move'};s.speed=1;
+   const clicks=[+sel[0]||0];const sides=R.legalSides(s,1,clicks);const r=R.maneuver(S,{speed:1,clicks,side:sides[0]});S.act=act0;s.speed=sp0;s.moved=mv0;
+   ev(S,s.owner,r&&r.err?`Admiral Ozzel: maniobra no válida (${r.err})`:`Admiral Ozzel: ${R.def(s).name} ejecuta una maniobra de velocidad 1`)},ai(S,q){return ['0']}};
+ const cad=R.cmdAfterDeploy;R.cmdAfterDeploy=function(S){if(cad)cad.apply(this,arguments);if(S.ozzelDone)return;S.ozzelDone=true;
+  for(const p of [S.first,1-S.first])for(const s of S.ships){if(s.destroyed||s.owner!==p||!has(s,'admiralozzelofc')||!R.def(s).speed[1])continue;
+   R.decide(S,{p,kind:'ozzelAsk',title:`${R.def(s).name}: Admiral Ozzel — ¿ejecutar una maniobra de velocidad 1 al inicio de la primera ronda?`,data:{ship:s.id},opts:[{id:'yes',label:'Sí'},{id:'no',label:'No'}]})}};
+ /* Darth Vader (equipo): como Shriv Suurgav, pero descarta cualquier mejora que no sea Comandante */
+ P.vaderWt={apply(S,q,sel){const s=R.byId(S,q.data.ship);if(!s||s.destroyed||sel[0]==='no')return;const ci=s.up.findIndex(u=>u.id==='darthvaderwt');if(ci<0)return;
+   const [eid,uid]=sel[0].split(':');const e=R.byId(S,+eid);if(!e||e.destroyed)return;const ui=(e.up||[]).findIndex(u=>u.id===uid);if(ui<0)return;
+   if(s.rev==='sq'&&!s.revUsed)s.revUsed=true;else if(s.toks.sq>0)s.toks.sq--;else return;
+   s.up.splice(ci,1);const gone=e.up.splice(ui,1)[0];ev(S,s.owner,`${R.def(s).name}: Darth Vader descarta ${(G.UPG[gone.id]||{}).name||gone.id} de ${R.def(e).name}`)},
+  ai(S,q){let b=null,bv=0;for(const o of q.opts){if(o.id==='no')continue;const u=G.UPG[o.id.split(':')[1]]||{};if((u.pts||0)>bv){bv=u.pts||0;b=o.id}}return [b&&bv>=4?b:'no']}};
+ const urV=R.upReveal;R.upReveal=function(S,s){if(urV)urV.call(this,S,s);
+  if(S.ask||!has(s,'darthvaderwt')||!((s.rev==='sq'&&!s.revUsed)||s.toks.sq>0))return;const opts=[];
+  for(const e of S.ships)if(!e.destroyed&&e.owner!==s.owner&&G.polyDist(R.basePoly(s),R.basePoly(e))<=M.RANGE[0])for(const u of e.up||[]){const d=G.UPG[u.id];if(d&&d.type!=='commander')opts.push({id:`${e.id}:${u.id}`,label:`${R.def(e).name}: ${d.name}`})}
+  if(opts.length)R.decide(S,{p:s.owner,kind:'vaderWt',title:`${R.def(s).name}: Darth Vader — ¿descartar un dial/ficha de Escuadrón y esta carta para descartar una mejora enemiga (no Comandante) a alcance cercano?`,data:{ship:s.id},opts:[...opts,{id:'no',label:'No'}]})};
+})(globalThis);

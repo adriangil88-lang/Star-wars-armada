@@ -213,3 +213,6 @@ Se escribió `tests/oracle_ref.js` como segunda implementación de la geometría
 - Herramienta de maniobra con modelo rígido y lado elegible (RRG p.17, pp.8-9). `A.toolChain/legalSides/toolOverlap`; oráculo independiente ORA-MOV (con lado) y ORA-TOOL; `tests/ru_tool.js`, `tests/tl1.js`.
 - Orden de efectos simultáneos del mismo jugador (RRG p.6): popup de orden; primer jugador primero. `tests/ru_order.js`.
 - Paso de segmento 62 → 66,71 mm y Distancia 1 70 → 74,4 mm (mod de TTS).
+
+## 26.ª pasada (v260): contraste con el mod de TTS
+Cartas y naves del mod comparadas con el motor; se corrigieron Ahsoka Tano (dos cartas), Admiral Ozzel oficial, Darth Vader equipo, facciones de Mercy Mission / Jedi Hostage. `tests/ru_cards260.js`.
