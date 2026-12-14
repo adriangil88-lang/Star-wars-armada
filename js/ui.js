@@ -676,7 +676,8 @@ function openBuilder(side,sel){
     /* RRG Nombres únicos: una flota no puede tener más de una carta con el mismo nombre único, aunque sean de tipos distintos (y 1 solo Millennium Falcon: Han/Lando) */
     const uN=[];const nrm=s=>s.replace(/\s*\(.*\)\s*$/,'').replace(/['"‘’“”]/g,'').trim().toLowerCase();
     Object.entries(cnt).forEach(([k,n])=>{if(SQUADS[k]&&SQUADS[k].uniq&&n>0)uN.push(nrm(SQUADS[k].name))});
-    if(cnt.rebelyt1300han>0&&cnt.rebelyt1300lando>0)uN.push('millennium falcon','millennium falcon');
+    /* RRG Unique Names p.20: mismo tipo en cursiva completa (verificado en las imágenes de las 65 cartas únicas: solo Millennium Falcon y Slave I se repiten; IG-2000 e IG-2000b son tipos distintos) */
+    [['rebelyt1300han','rebelyt1300lando','millennium falcon'],['empirefiresprayfett','empirefiresprayhondo','slave i']].forEach(([x,y,t])=>{if(cnt[x]>0&&cnt[y]>0)uN.push(t,t)});
     if(cmd&&CMD[cmd])uN.push(nrm(CMD[cmd].name));
     Object.entries(up).forEach(([ik,o2])=>{const kk=ik.split('#')[0],ii=+ik.split('#')[1];if((cnt[kk]||0)>ii)Object.values(o2).forEach(id=>{if(id&&uniqUp(id))uN.push(nrm(UPG[id].name))})});
     const dupU=uN.filter((n,i)=>uN.indexOf(n)!==i);

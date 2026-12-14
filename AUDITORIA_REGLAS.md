@@ -206,3 +206,4 @@ Se escribió `tests/oracle_ref.js` como segunda implementación de la geometría
 - 4 desviaciones del motor corregidas: Gunnery Team (errata p.25, Concentrar fuego), dado rojo antiescuadrón a alcance largo, campo de polvo (solo cuenta la parte visible), puntuación de nave enorme incapacitada con comandante.
 - Oráculo `audit_sp.js`: puntuación esperada con comandante; DIAL1 exime el dial extra de Tarkin.
 - Abierto: tipos de escuadrón en cursiva completa (solo Falcon), orden de efectos simultáneos, herramienta de maniobra de naves enormes, bonificación Demonstration of Force.
+- v256: constructor: segundo par de tipo en cursiva completa (Slave I). Verificadas las 65 cartas únicas con sus imágenes. Raddus/BCC/Slicer/Rhymer conformes.

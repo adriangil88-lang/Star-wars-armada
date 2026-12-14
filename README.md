@@ -401,5 +401,6 @@ Peanas de plástico por tamaño, fichas de defensa (listas/agotadas), dial de ve
 - v251: modo offline — sw.js precachea el núcleo al instalar; botón «Jugar sin conexión» descarga cartas/3D/PDFs (77 MB); píldora «Sin conexión»; probado con servidor apagado (tests/off1.js).
 - v252: dificultad «difícil» al máximo: K=6 candidatas × M=5 simulaciones (≈68 % vs media).
 - v253: segundo oráculo independiente (tests/oracle_atk.js): daño, fichas de defensa y críticos; modos NOUPG/NOCMD en audit_sp.
+- v256: unicidad de tipo en cursiva completa también para Slave I (Boba Fett/Hondo); revisadas Raddus, BCC, Slicer Tools, Rhymer.
 - v255: auditoría frase a frase del RRG (165 pruebas dirigidas); corregidos Gunnery Team, dado antiescuadrón a alcance largo, campo de polvo y puntuación de nave enorme con comandante.
 - v254: prueba dirigida de Evadir (alcance extremo y clase mayor) y atribución por carta de 415 cartas con el oráculo de ataque.

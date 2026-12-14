@@ -83,8 +83,11 @@ Activaciones (1), Ataques (4), Comandos (8), Cartas de daño (1), Fichas de defe
 ## Lotes finales de autojuego (v255)
 300 partidas fácil/medio (sem. 6101): 0 violaciones. 60 partidas con Gunnery Team (sem. 6103): 0. 200 partidas sin mejoras ni comandos (sem. 6102): solo el ruido ORA-DMG1 conocido (daño de un as por su propia defensa, Delta-7 Aethersprite). Falso positivo del oráculo corregido: DIAL1 no contemplaba el dial extra legítimo del almirante Tarkin (flagship) — es el oráculo el que fallaba, no el motor.
 
+## Cierre de pendientes (v256)
+Contrastados con el texto de la errata y el código, conformes: Admiral Raddus (aparta ≤3 de mando, despliega a distancia 1–2, no solapa escuadrones ni naves, no puede activarse la primera), Bomber Command Center (un único relanzado por ataque aunque haya varias cartas), Slicer Tools (empieza agotada; tras maniobrar, nave enemiga a distancia 1–3, elige nuevo comando del dial superior), Major Rhymer (distancia 1 → ataca a corto con toda la batería), Electronic Countermeasures.
+
 ## Abierto / límites (no se puede afirmar el 100 %)
-1. **Tipos de escuadrón totalmente en cursiva (RRG Unique Names, p. 20)**: «no más de un escuadrón único con el mismo tipo en cursiva completa» (ejemplo Han/Lando, Millennium Falcon). El constructor solo cubre ese caso; no se puede decidir desde los datos cuáles otros pares comparten tipo en cursiva completa (p. ej. Boba Fett / Hondo, «Slave I»). Falta una foto o el listado de esas cartas.
+1. ~~Tipos de escuadrón en cursiva completa~~ **Cerrado en v256**: se revisaron las imágenes de las 65 cartas únicas. Los únicos tipos repetidos en cursiva completa son *Millennium Falcon* (Han/Lando) y *Slave I* (Boba Fett/Hondo); el constructor solo cubría el primero y ahora cubre ambos. *IG-2000* e *IG-2000b* son tipos distintos; Outrider, Sato's Hammer, Hound's Tooth, Moldy Crow, Havoc… no se repiten.
 2. Orden de resolución de efectos simultáneos del mismo jugador y «el primer jugador resuelve primero» (RRG Effect Use and Timing): resuelto por el orden de eventos del motor, sin prueba independiente.
 3. Naves enormes: «curso ilegal si la nave solapa la herramienta» y colocación de la herramienta por ambos lados (aproximado, ya anotado).
 4. Textos de ~250 mejoras/comandantes: contrastados en pasadas anteriores con las imágenes de las cartas del mod; esta pasada no repitió carta por carta salvo las erratas del RRG.
