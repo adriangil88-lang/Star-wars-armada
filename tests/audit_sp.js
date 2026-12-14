@@ -124,7 +124,7 @@ function checkState(S,ctx){
     if(s.speed<0||s.speed>A.maxSpeed(s))viol('SPD1','RRG Speed','velocidad '+s.speed,ctx);
     for(const k of ['nav','sq','rep','con']){if(s.toks[k]<0||s.toks[k]>1)viol('TOK1','RRG Command Tokens: como máximo una ficha de cada tipo','toks '+k+'='+s.toks[k],ctx)}
     const nt=['nav','sq','rep','con'].filter(k=>s.toks[k]>0).length;if(!S.ask&&nt>A.tokCap(s)&&!(s.up&&s.up.some(u=>u.id==='executor'))&&!s.beckToks)viol('TOK2','RRG Command Tokens: no más fichas que el valor de comando','fichas '+nt+' > '+A.tokCap(s)+' '+D(s)+' toks '+JSON.stringify(s.toks),ctx);
-    if(s.dials.length>Math.max(d.cmd,A.tokCap(s))&&!(S.cmdr&&S.cmdr[s.owner]==='grandadmiralthrawn')&&!(S.obj&&S.obj.id==='nebula_outskirts'))viol('DIAL1','RRG Command Dials: la pila no supera el valor de comando','dials '+s.dials.length+' > '+d.cmd+' '+D(s)+' phase '+S.phase+' r'+S.round+' cmdr '+(S.cmdr&&S.cmdr[s.owner]),ctx);
+    if(s.dials.length>Math.max(d.cmd,A.tokCap(s))&&!(S.cmdr&&S.cmdr[s.owner]==='grandadmiralthrawn')&&!(s.flag&&S.cmdr&&S.cmdr[s.owner]==='admiraltarkin')&&!(S.obj&&S.obj.id==='nebula_outskirts'))viol('DIAL1','RRG Command Dials: la pila no supera el valor de comando','dials '+s.dials.length+' > '+d.cmd+' '+D(s)+' phase '+S.phase+' r'+S.round+' cmdr '+(S.cmdr&&S.cmdr[s.owner]),ctx);
     if(s.def.length<d.def.length)viol('DEFN1','RRG Defense Tokens: el número de fichas no cambia','fichas '+s.def.length+' ≠ '+d.def.length,ctx);
     for(const t of s.def)if(!['ready','exh','gone'].includes(t.st))viol('DEFN2','RRG Defense Tokens: estados listo/agotado/descartado','estado '+t.st,ctx);
     // Fuera del área de juego: destruida
@@ -140,7 +140,7 @@ function checkState(S,ctx){
 }
 let MERCY=0;function expectedScore(S,p){ // RRG Scoring: coste de naves/escuadrones destruidos + mejoras equipadas; RRG Flagship: la nave con comandante incluye su coste
   let t=0;for(const s of S.ships)if(s.owner!==p&&s.destroyed&&!s.aside)t+=A.def(s).pts+A.upPts(s)+(s.flag&&S.cmdr&&S.cmdr[s.owner]?CMD[S.cmdr[s.owner]].pts:0);
-  for(const s of S.ships)if(s.owner!==p&&!s.destroyed&&A.def(s).size==='huge'&&s.dmg.length>=Math.ceil(s.hmax/2))t+=Math.ceil((A.def(s).pts+A.upPts(s))/2);
+  for(const s of S.ships)if(s.owner!==p&&!s.destroyed&&A.def(s).size==='huge'&&s.dmg.length>=Math.ceil(s.hmax/2))t+=Math.ceil((A.def(s).pts+A.upPts(s)+(s.flag&&S.cmdr&&S.cmdr[s.owner]?CMD[S.cmdr[s.owner]].pts:0))/2); /* RRG Huge Ship › Scoring: la mitad del coste total (mejoras y comandante incluidos) */
   for(const s of S.ships)if(s.up&&s.up.some(u=>u.id==='mercymission')){if(s.destroyed&&!s.aside&&s.owner!==p)t+=20;else if(!s.destroyed&&s.owner===p)MERCY=1} /* Mercy Mission: +20 si es destruida; +40 si termina en la zona rival (se omite la comprobación) */
   for(const q of S.sqs)if(q.owner!==p&&q.destroyed&&!q.reserve)t+=A.sdef(q).pts;return t}
 /* ---------- partida ---------- */

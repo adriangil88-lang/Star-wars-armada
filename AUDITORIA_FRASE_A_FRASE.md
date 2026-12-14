@@ -1,0 +1,92 @@
+# Auditoría frase a frase — digitalización vs. reglas (v255, 14-dic-2026)
+
+**Alcance.** RRG 1.5.0 completo (glosario pp. 2-22, aclaraciones de reglas pp. 23-31, FAQ pp. 32-36, erratas de cartas pp. 23-28) más Learn to Play y Rebellion in the Rim (campaña, ya contrastada en las pasadas 15-17). El texto del RRG se extrajo del PDF y se partió en **741 unidades** (viñetas, subviñetas y pares P/R del FAQ): `tests/rrg_units_extract.json` (se regenera con `tools/rrg_extract.py`).
+
+**Método.** Para cada bloque del glosario se identificó dónde lo implementa el motor y qué lo verifica. Los verificadores, de mayor a menor fuerza:
+
+| Código | Qué es | Independiente del motor |
+|---|---|---|
+| **OR-REF** | `tests/oracle_ref.js`: geometría (maniobra, arcos, alcance, solapes, trabado, caras de dados) en cada partida IA vs IA | sí |
+| **OR-ATK** | `tests/oracle_atk.js`: daño, fichas de defensa, críticos, redirigir, evadir, escudos | sí |
+| **EV** | `tests/ev_ext.js`: Evadir por banda/dados/clase (320 comprobaciones) | sí (texto del RRG) |
+| **RU** | `tests/rrg_units.js` + `ru_*.js` (v255, **165 comprobaciones dirigidas**, cada una cita su página del RRG) | sí (texto del RRG) |
+| **SP** | invariantes de `tests/audit_sp.js` (ACT, ALC, ARM, ATK, DEF, DIAL, DMG, OVL, PAS, SCO, SH, TOK, WIN…) tras cada paso de miles de partidas | parcial |
+| **L** | lectura de código contra el texto (sin prueba ejecutable propia) | no |
+| **F** | componente físico/no aplicable en digital | — |
+
+Estado: **V** = verificado por prueba ejecutable; **L** = solo lectura de código; **P** = parcial (límite conocido); **F** = no aplicable.
+
+## Resultado en una línea
+Se encontraron **4 desviaciones reales del motor respecto al RRG** (todas corregidas y con prueba que falla sin la corrección) y 1 limitación nueva documentada. Todo lo demás de lo contrastado coincide.
+
+## Desviaciones encontradas y corregidas (v255)
+1. **Gunnery Team (errata RRG p. 25)**: el motor implementaba la versión antigua («agotar: atacar otra vez desde la misma zona»). La errata dice «**Concentrar fuego:** el siguiente ataque que realices en esta activación puede hacerse desde esta zona; ninguna zona puede apuntar a la misma nave o escuadrón más de una vez». Ahora la repetición solo se concede al resolver Concentrar fuego (dial o ficha) en un ataque, vale para el siguiente ataque y no agota la carta. Prueba: `ru_up.js`.
+2. **Dado rojo antiescuadrón a alcance largo (RRG Attack Range, p. 2)**: el alcance máximo lo da el armamento usado; el motor impedía a toda nave atacar escuadrones a alcance largo. Hay 7 naves con un dado rojo antiescuadrón (Quasar Fire II, Munificent, Recusant Support, Starhawk II, Executor II, Star Dreadnought Assault Prototype…): ahora pueden, y a largo solo se reúne el dado rojo. Prueba: `ru_sq.js`.
+3. **Campo de polvo (RRG Obstacles › Dust Field + «Obstructed», p. 12)**: una nave no puede atacar si traza línea de visión a través del polvo, **salvo que la línea no pase por una parte visible** (la tapada por la base del atacante o del defensor no cuenta). El motor negaba el ataque aunque el polvo estuviera solo bajo el defensor. Prueba: `ru_los.js`.
+4. **Puntuación de una nave enorme incapacitada (RRG Huge Ship › Scoring, p. 8)**: la mitad del coste **total** (con mejoras y comandante); el motor omitía el comandante (y el oráculo de puntuación `expectedScore` de `audit_sp.js` copiaba el mismo fallo: un malentendido compartido). Prueba: `ru_misc.js`.
+
+Validación: con el `js/rules.js` anterior las pruebas 1-3 fallan (mutación comprobada); tras los cambios, 0 violaciones en las pasadas de autojuego y en la regresión (ver abajo).
+
+## Matriz glosario → motor → verificador
+| Entrada del RRG (pág.) | Motor | Verificador | Estado |
+|---|---|---|---|
+| Activation / Ship Activation / Ship Phase (2, 16-17) | `rules.js` activate/endActivation/nextTurnIfNone | RU-FLOW, SP ACT1-2 | V |
+| Armament / Attack / Attack Pool (2) | `legalTargets`, `startAttack` | OR-ATK, SP ALC1-3 ARM1 ATK1-3, RU-SQ | V |
+| Attack Range (2) | `gather`, `asPool` | OR-REF, SP ALC, **RU-SQ (corr. v255)** | V |
+| Attacking Stations / Armed Station (2-3, 28) | `objatk.js` | pruebas de objetivos (`ob*`), lectura | L |
+| Chaff / Focus / Grav / Proximity Mine / Raid tokens (3, 7, 14) | `upg*.js`, `raid.js`, `obj*.js` | lectura + pruebas por carta | L |
+| Command Phase / Dials / Tokens / Commands (3-4) | `setDials`, `activate`, `dialToToken`, `cmd*` | **RU-CMD**, SP TOK1-2 DIAL1 | V |
+| Navigate / Squadron / Repair / Concentrate Fire (3-4) | `maneuver`, `cmdSquadron`, `repair*`, `atkAction` | **RU-CMD**, OR-REF (maniobra), OR-ATK | V |
+| Commanders / Flagship (3, 6) | `commanders.js`, constructor | `bld1`, lectura | L |
+| Critical Effects / Damage (4) | `finishDamage`, `dealCard` | OR-ATK (ORA-CRI1, DMG1-6) | V |
+| Defense Tokens (4-5) | `defSpend` | OR-ATK, **EV**, SP DEF1-5 | V |
+| Deployment Zone / Setup / Setup Area (5, 16) | `canDeployHere`, `canDeploySq`, `beginSetup` | RU-MOVE (obstáculos 3+2+1), SP, lectura | V/L |
+| Destroyed Ships and Squadrons (5) | `destroyShip/Sq` | RU-MOVE, SP DEAD1 HUL1 SQH1 | V |
+| Dice Icons / Modifying Dice (5, 11) | `rollDie`, `icons` | OR-REF (caras), OR-ATK | V |
+| Distance / Range and Distance / Measuring (5, 11, 15) | `measure`, `rangeBand`, `distBand` | OR-REF (435 932+ medidas por lote) | V |
+| Effect Use and Timing (5-6) | `A.hook`, `decide` | lectura (orden simultáneo del mismo jugador: P) | P |
+| Firing Arc / Hull Zones / Special Battery (6, 8, 18) | `zonePolys`, `onager.js` | OR-REF, pruebas Onager | V/L |
+| First Player / Second Player / Initiative (6, 10, 15) | `newGame`, `initCont` | RU-FLOW (pases), SP | V |
+| Engagement (6) | `engaged`, `canSqMove`, `legalTargets` | **RU-SQ**, OR-REF (`engaged`) | V |
+| Exhausted / Readied / Ready Cost (6, 15) | `endRound`, `upg4.js` | SP, lectura | L |
+| Fleet Building / Faction / Unique Names / Upgrade Cards / Titles (6, 20-21) | constructor `ui.js` | `bld1`, lectura (límite: ver «Abierto») | P |
+| Flotillas (6-7) | `maneuver` (solape) | **RU-MISC** | V |
+| Huge Ship (7-9) | `rules.js` (3 ataques, 6 zonas, tokens), `geom.js` | **RU-MISC**, SP ATK1, lectura; herramienta/solape con la herramienta: P | V/P |
+| ID Tokens / Supply / Targeting Point / Premeasuring (8, 14, 20) | — | — | F |
+| Irregular Squadron (10) | datos | lectura | L |
+| Line of Sight / Obstructed (10, 13) | `blockers`, `dustBlocks`, `measure` | **RU-LOS**, OR-REF | V |
+| Maneuver Tool / Movement / Ship Movement / Speed / Speed Chart / Yaw (11, 17, 19, 22) | `maneuver`, `poseAfter`, `yawList` | OR-REF (maniobra 7 940+ por lote) | V |
+| Objective Cards / Tokens / Obstacle and Token Movement (11, 13) | `objectives.js`, `obj*.js` | pruebas por objetivo, lectura | L |
+| Obstacles (12) | `maneuver`, `place6.js` | **RU-MOVE**, **RU-LOS** | V |
+| Overlapping / Play Area (14) | `maneuver`, `relocateSq` | **RU-MOVE**, SP OVL1-2 AREA1 | V |
+| Pass Tokens (14, 18) | `newGame`, `canPass`, `passTurn` | **RU-FLOW**, SP PAS1-2 | V |
+| Round / Status Phase (15, 20) | `endRound` | **RU-MISC**, SP RND1 | V |
+| Scoring / Victory Tokens / Winning and Losing (15, 22) | `A.score`, `endGame`, `checkEnd` | **RU-FLOW/MISC**, SP SCO1-2 WIN1 | V |
+| Set Aside (16) | `cmd2.js` (Raddus, RLB…) | lectura + pruebas | L |
+| Shields (16) | `damageShip`, `repairSpend` | RU-CMD, SP SH1 | V |
+| Size Class (18) | datos | lectura | L |
+| Squadron / Activation / Keywords / Phase / Movement (19-20) | `sq*`, `legalTargets` | **RU-SQ**, OR-ATK, SP SQ*, pruebas de ases | V (todas las palabras clave de los 105 escuadrones: valores contrastados en pasada 6; comportamiento: escort, snipe, heavy, grit, relay, rogue, swarm, counter, bomber, dodge/screen directos o por oráculo; assault, cloak, intel, scout, strategic: lectura + pruebas de ases) |
+
+## FAQ (pp. 32-36): 51 preguntas
+Activaciones (1), Ataques (4), Comandos (8), Cartas de daño (1), Fichas de defensa (2), Flotillas (1), Movimiento (9), Obstruido (1), Apartadas (4), Setup/Construcción (7), Escuadrones (13), Mejoras (1): cada pregunta tiene su comprobación en `ru_*.js`, en el oráculo o en el inventario `AUDITORIA_INVENTARIO.md` (152 reglas de la pasada 4). Las de campaña (Corellian, RITR) se contrastaron en las pasadas 15-17.
+
+## Erratas de cartas (pp. 23-28)
+- **Costes**: los 12 costes corregidos (Admonition 6, Assault Concussion 5, Assault Proton 4, Brunson 9, External Racks 4, Sato 27, Rieekan 34, Tarkin 28, Leading Shots 6, Leia 28, Mon Karren 6, Mon Mothma 27) coinciden con los datos.
+- **Efectos**: los 37 textos de errata se compararon con el texto del motor; 36 coinciden y 1 (**Gunnery Team**) estaba mal (corregido). Relay de Lambda/Jendon (2) y VCX-100 (1) coinciden; Armed Station (antiescuadrón 1 azul; batería 2 rojos + 2 azules) coincide; Konstantine implementado con sus condiciones (≥2 naves no flotilla, una mediana o mayor; velocidad mínima 1).
+- **Cartas de daño (p. 36)**: Damaged Controls, Power Failure (mitad redondeada hacia abajo, dos cartas en cascada) y Thrust-Control Malfunction (última articulación ajustable, solo a la velocidad del dial) coinciden; mazo de 52 cartas con los recuentos correctos.
+
+## Regresión tras los cambios
+- `tests/rrg_units.js`: 165 comprobaciones, PASS. `ev_ext`: 320, PASS.
+- Autojuego (`audit_sp`): 150+150+250+60 partidas en varias configuraciones: 0 violaciones; oráculos: 0 discrepancias (salvo el ruido ya documentado de ases con defensa propia: Axe, Kit Fisto…).
+- Navegador: pol1, ml1, wz1, ah1, rpl1, pv2, bld1, camp1, mo1, pv1, ri1, rt1, ts1, wf1, off1: sin fallos ni errores de página.
+
+## Lotes finales de autojuego (v255)
+300 partidas fácil/medio (sem. 6101): 0 violaciones. 60 partidas con Gunnery Team (sem. 6103): 0. 200 partidas sin mejoras ni comandos (sem. 6102): solo el ruido ORA-DMG1 conocido (daño de un as por su propia defensa, Delta-7 Aethersprite). Falso positivo del oráculo corregido: DIAL1 no contemplaba el dial extra legítimo del almirante Tarkin (flagship) — es el oráculo el que fallaba, no el motor.
+
+## Abierto / límites (no se puede afirmar el 100 %)
+1. **Tipos de escuadrón totalmente en cursiva (RRG Unique Names, p. 20)**: «no más de un escuadrón único con el mismo tipo en cursiva completa» (ejemplo Han/Lando, Millennium Falcon). El constructor solo cubre ese caso; no se puede decidir desde los datos cuáles otros pares comparten tipo en cursiva completa (p. ej. Boba Fett / Hondo, «Slave I»). Falta una foto o el listado de esas cartas.
+2. Orden de resolución de efectos simultáneos del mismo jugador y «el primer jugador resuelve primero» (RRG Effect Use and Timing): resuelto por el orden de eventos del motor, sin prueba independiente.
+3. Naves enormes: «curso ilegal si la nave solapa la herramienta» y colocación de la herramienta por ambos lados (aproximado, ya anotado).
+4. Textos de ~250 mejoras/comandantes: contrastados en pasadas anteriores con las imágenes de las cartas del mod; esta pasada no repitió carta por carta salvo las erratas del RRG.
+5. Un malentendido compartido entre el motor y mis pruebas (como el del comandante en la puntuación) no se detecta por construcción; por eso las pruebas nuevas citan el texto del RRG.
+6. Bonificación «Demonstration of Force» de RITR: sigue en +2 sin fuente (falta la foto de la página del libro).

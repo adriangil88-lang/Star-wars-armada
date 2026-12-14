@@ -45,7 +45,7 @@ A.initCont=function(S,first){const cfg=S.initCfg||{};S.first=first;S.initDone=tr
   return beginSetup(S)};
 A.od=S=>S.obj&&G.OBJ?G.OBJ.defs[S.obj.id]:null;
 A.cmdIs=()=>false;A.gtCard=att=>(att.up||[]).find(u=>u.id==='gunneryteam');
-A.hook=(S,n,...a)=>{let cr;if(S.camp&&S.camp.rit&&G.RITRBT&&G.RITRBT.h[n]){cr=G.RITRBT.h[n](S,...a);if(n==='reveal')G.RITRBT.h.reveal2(S,...a)}if(cr!==undefined&&!(A.od(S)&&A.od(S)[n]))return cr;if(n==='zoneReuse'&&a[0]&&a[0].up){const g=A.gtCard(a[0]);if(g&&!g.ex&&a[0].zonesUsed.includes(a[1]))return true}const D=A.od(S);return D&&D[n]?D[n](S,...a):undefined};
+A.hook=(S,n,...a)=>{let cr;if(S.camp&&S.camp.rit&&G.RITRBT&&G.RITRBT.h[n]){cr=G.RITRBT.h[n](S,...a);if(n==='reveal')G.RITRBT.h.reveal2(S,...a)}if(cr!==undefined&&!(A.od(S)&&A.od(S)[n]))return cr;if(n==='zoneReuse'&&a[0]&&a[0].up){const g=A.gtCard(a[0]);if(g&&a[0].cu&&a[0].cu.gtGrant===a[1]&&a[0].zonesUsed.includes(a[1]))return true /* Gunnery Team (RRG errata p.25): «Concentrar fuego: el siguiente ataque de esta activación puede hacerse desde esta zona» */}const D=A.od(S);return D&&D[n]?D[n](S,...a):undefined};
 A.chooseObjective=function(S,id){if(!G.OBJ||!G.OBJ.defs[id])return beginSetup(S);S.obj={id,vt:[0,0],tokens:[]};
   if(id==='blockade_run'||id==='hyperlane_raid'){S.short=true;MM.setShort(true);ev(S,'sys','Los bordes de 3\' pasan a ser los bordes de los jugadores (RRG: Short Player Edges Setup)');if(G.UI&&G.UI.refit)G.UI.refit()}S.objOpts=null;
   ev(S,'sys',`Objetivo de la partida: ${G.OBJ.defs[id].name}`);return beginSetup(S)};
@@ -198,6 +198,13 @@ function blockers(S,a,b,ignoreIds,includeShips=true){
   {const aa=ignoreIds&&ignoreIds[0]!=null?A.byId(S,ignoreIds[0]):null;if(aa&&A.isShip(aa)&&(aa.up||[]).some(u=>u.id==='jainaslight'))obstructed=false} // Jaina's Light: tus ataques no pueden ser obstruidos
   return obstructed}
 // Medir un ataque. att: nave+zona o escuadrón; tgt: nave(+zona) o escuadrón. Devuelve {ok,band,dist,obstructed,reason}
+function dustBlocks(S,a,b,ids){const hid=ids.map(id=>A.byId(S,id)).filter(x=>x&&A.isShip(x)&&!x.destroyed).map(x=>A.basePoly(x));
+  for(const o of S.obstacles){if(o.type!=='dust'||!G.segHitsPoly(a,b,o.poly,0))continue;
+    if(!hid.some(h=>G.polyDist(h,o.poly)<=0))return true; // ningún extremo la tapa: se cruza a la vista
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/1.5));
+    for(let i=0;i<=n;i++){const t=i/n,pt=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(G.pointInPoly(pt,o.poly)&&!hid.some(h=>G.pointInPoly(pt,h)))return true}}
+  return false}
+A.dustBlocks=dustBlocks;
 A.measure=function(S,att,azone,tgt,tzone){
   const aIsShip=A.isShip(att),tIsShip=A.isShip(tgt);
   let aPoly,aTP,aWedge=null,tPoly,tTP;
@@ -211,7 +218,7 @@ A.measure=function(S,att,azone,tgt,tzone){
     tTP=G.closestOnPoly(aTP,A.sqPoly(tgt))}
   if(!aIsShip)aTP=G.closestOnPoly(tTP,A.sqPoly(att));
   const dist=G.polyDist(aPoly,tPoly);
-  if(aIsShip&&S.obstacles.some(o=>o.type==='dust'&&G.segHitsPoly(aTP,tTP,o.poly,0)))return {ok:false,reason:'campo de polvo'};
+  if(aIsShip&&dustBlocks(S,aTP,tTP,[att.id,tgt.id]))return {ok:false,reason:'campo de polvo'}; /* RRG Obstacles › Dust Field: una nave que traza línea de visión a través de un campo de polvo no puede realizar ese ataque, salvo que la línea no pase por una parte VISIBLE (la tapada por la base del atacante o del defensor no cuenta) */
   const obstructed=blockers(S,aTP,tTP,[att.id,tgt.id]);
   return {ok:true,dist,band:G.rangeBand(dist),dband:G.distBand(dist),obstructed,aTP,tTP}}
 
@@ -238,7 +245,7 @@ A.legalTargets=function(S,att,zone,viaCmd){
       if(faceup(att,'Disengaged Fire Control')&&m.obstructed)continue;
       if(faceup(att,'Coolant Discharge')&&att.shipTargetAtks>=1)continue;
       res.push({o:t,zone:tz,m,pool})}}
-    for(const t of enemySq){const m=A.measure(S,att,zone,t,null);if(!m.ok||m.band>2)continue;
+    for(const t of enemySq){const m=A.measure(S,att,zone,t,null);if(!m.ok||m.band>3)continue; /* RRG Attack Range: el alcance máximo lo da el armamento usado; un dado rojo antiescuadrón llega a largo (asPool filtra por color) */
       const n=(dd.as.b||0)+(dd.as.k||0)+(dd.as.r||0);if(!n)continue;if(faceup(att,'Disengaged Fire Control')&&m.obstructed)continue;
       const ap=asPool(dd,m.band);if(!ap.length)continue;res.push({o:t,zone:null,m,pool:ap})}
   }else{
@@ -708,7 +715,7 @@ function checkEnd(S){const a0=S.ships.some(s=>s.owner===0&&!s.destroyed),a1=S.sh
   if(!a0||!a1){if(S.camp&&S.camp.piv){S.endPending=1;return} /* RITR p.25: en las batallas decisivas la partida termina al final de la ronda en curso */ endGame(S)}}
 A.score=function(S){const sc=[0,0];const D0=A.od(S);
   for(const s of S.ships)if(s.destroyed&&!s.aside)sc[1-s.owner]+=A.def(s).pts+A.upPts(s)+(s.flag&&S.cmdr&&S.cmdr[s.owner]?G.CMD[S.cmdr[s.owner]].pts:0);
-  for(const s of S.ships)if(!s.destroyed&&A.def(s).size==='huge'&&s.dmg.length>=Math.ceil(s.hmax/2))sc[1-s.owner]+=Math.ceil((A.def(s).pts+A.upPts(s))/2);
+  for(const s of S.ships)if(!s.destroyed&&A.def(s).size==='huge'&&s.dmg.length>=Math.ceil(s.hmax/2))sc[1-s.owner]+=Math.ceil((A.def(s).pts+A.upPts(s)+(s.flag&&S.cmdr&&S.cmdr[s.owner]?G.CMD[S.cmdr[s.owner]].pts:0))/2); /* RRG Huge Ship › Scoring: la mitad del coste TOTAL de la nave (incluye mejoras y comandante, igual que al destruirla) */
   for(const q of S.sqs)if(q.destroyed&&!q.reserve)sc[1-q.owner]+=A.sdef(q).pts;
   if(S.camp&&S.camp.evt)for(const p of [0,1])sc[p]+=S.camp.evt[p]*10;
   if(D0){for(const p of [0,1])sc[p]+=S.obj.vt[p]*(D0.val||0);if(D0.score)D0.score(S,sc)}return sc};

@@ -221,7 +221,12 @@ function install(){const R=G.Armada;if(!R||R._u3d||!R._u3)return;R._u3d=1;
  /* Gunnery Team (errata): una zona puede atacar de nuevo (agota la carta); ninguna zona puede apuntar dos veces a la misma nave/escuadrón */
  {const lt=R.legalTargets;R.legalTargets=function(S,att,zone,viaCmd){let r=lt.call(this,S,att,zone,viaCmd);if(R.isShip(att)&&R.gtCard(att)){const used=(att.zoneTargets||{})[zone]||[];r=r.filter(t=>!used.includes(t.o.id))}
    const ch=R.isShip(att)&&att.cu&&att.cu.sqChain;if(ch&&ch.zone===zone){r=att.cu.noChain?(att.zonesUsed.includes(zone)?[]:r):r.filter(t=>!R.isShip(t.o)&&!ch.ids.includes(t.o.id))}return r};
-  const sa=R.startAttack;R.startAttack=function(S,att,zone,t,viaCmd){if(R.isShip(att)&&R.gtCard(att)){const g=R.gtCard(att);if(att.zonesUsed.includes(zone)&&!g.ex){g.ex=1;ev(S,att.owner,'Gunnery Team: esa zona ataca de nuevo (carta agotada)')}att.zoneTargets=att.zoneTargets||{};(att.zoneTargets[zone]=att.zoneTargets[zone]||[]).push(t.o.id)}return sa.call(this,S,att,zone,t,viaCmd)}}
+  const sa=R.startAttack;R.startAttack=function(S,att,zone,t,viaCmd){if(R.isShip(att)&&R.gtCard(att)){att.cu=att.cu||{};const ch=att.cu.sqChain&&att.cu.sqChain.zone===zone&&!att.cu.noChain;
+    if(!ch){if(att.cu.gtGrant===zone&&att.zonesUsed.includes(zone))ev(S,att.owner,'Gunnery Team: esta zona ataca de nuevo (efecto de Concentrar fuego)');att.cu.gtGrant=null} /* solo el SIGUIENTE ataque de la activación */
+    att.zoneTargets=att.zoneTargets||{};(att.zoneTargets[zone]=att.zoneTargets[zone]||[]).push(t.o.id)}return sa.call(this,S,att,zone,t,viaCmd)}
+  /* Gunnery Team (RRG, errata de mejoras, p.25): «Concentrar fuego: el siguiente ataque que realices en esta activación puede hacerse desde esta zona» — se resuelve al resolver el comando Concentrar fuego (dial o ficha) durante un ataque */
+  const aa=R.atkAction;R.atkAction=function(S,act){const a0=S.atk,att0=a0&&R.byId(S,a0.att);const r=aa.call(this,S,act);
+    if(r&&!r.err&&act&&(act.t==='conDial'||act.t==='conTok')&&att0&&R.isShip(att0)&&R.gtCard(att0)&&a0.aZone&&!a0.isSalvo&&!a0.isCounter){att0.cu=att0.cu||{};att0.cu.gtGrant=a0.aZone;ev(S,att0.owner,'Gunnery Team: el siguiente ataque de esta activación puede hacerse desde la zona '+a0.aZone)}return r}}
  /* Turbolaser Reroute Circuits como botón de modificación */
  const cm=R.cmdMods;R.cmdMods=function(S){const out=[...(cm?cm.call(this,S):[])];const a=S.atk;if(!a||a.step!=='mod')return out;const att=R.byId(S,a.att);
   if(R.isShip(att)&&rdy(att,'turbolaserreroutecircuits')&&!(a.u3&&a.u3.tlrc)&&(att.def||[]).some(t=>t.t==='evade'&&t.st!=='gone')&&a.dice.some(d=>d.c==='r'&&!d.fixed&&d.f!=='C'&&d.f!=='HC'))
@@ -240,7 +245,7 @@ function install(){const R=G.Armada;if(!R||R._u3d||!R._u3)return;R._u3d=1;
  if(G.UPG.chartofficer){G.UPG.chartofficer.impl=true;G.UPG.chartofficer.txt='Tras ejecutar una maniobra, si solapaste algún obstáculo, puedes descartar esta carta en vez de resolver los efectos de todos los obstáculos solapados.'}
  if(G.UPG.admiralchiraneau){G.UPG.admiralchiraneau.impl=true;G.UPG.admiralchiraneau.txt='Escuadrón: los escuadrones que actives pueden moverse aunque estén trabados; al hacerlo cuentan como velocidad 2.'}
  if(G.UPG.auxiliaryshieldsteam){G.UPG.auxiliaryshieldsteam.impl=true;G.UPG.auxiliaryshieldsteam.txt='Reparar: puedes tratar el escudo máximo de las zonas izquierda y derecha como +1 al recuperar o mover escudos (máximo 4).'}
- if(G.UPG.gunneryteam){G.UPG.gunneryteam.impl=true;G.UPG.gunneryteam.txt='Agotar: el siguiente ataque de esta activación puede hacerse desde la zona que acaba de atacar. Ninguna zona puede apuntar a la misma nave o escuadrón más de una vez en tu activación.'}
+ if(G.UPG.gunneryteam){G.UPG.gunneryteam.impl=true;G.UPG.gunneryteam.txt='Concentrar fuego: el siguiente ataque que realices en esta activación puede hacerse desde esta zona. Ninguna zona puede apuntar a la misma nave o escuadrón más de una vez en tu activación. (Errata del RRG)'}
  for(const [k,t] of Object.entries(T3)){const u=G.UPG[k];if(u){u.txt=t;u.impl=true}}
 }
 install();
