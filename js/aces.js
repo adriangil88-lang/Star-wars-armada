@@ -109,21 +109,7 @@ function installUp(){const Ar=A();if(Ar._up2)return;Ar._up2=1;
     if(s&&!s.destroyed&&s.rev==='rep'&&upU(s,'repaircrews')){const near=S.ships.filter(o=>!o.destroyed&&o.owner===s.owner&&o.dmg.length&&(o===s||G.polyDist(Ar.basePoly(s),Ar.basePoly(o))<=G.MM.DIST[1])).sort((a,b)=>b.dmg.length-a.dmg.length)[0];
       if(near){const c=near.dmg.pop();S.discard.push({n:c.n,t:c.t});Ar.ev(S,'upg',`Repair Crews: ${Ar.def(near).name} descarta 1 carta de daño`,{who:s.owner})}}
     return r};
-  const cad=Ar.cmdAfterDeploy;Ar.cmdAfterDeploy=function(S){const r=cad?cad.call(this,S):undefined;
-    /* G7-X: ficha de pozo gravitatorio colocada en cualquier punto; las naves desplegadas a distancia 1–3 de ella tienen velocidad 0 */
-    S.wellTok=S.wellTok||[];const M=G.MM,Ar2=Ar;
-    const apply=(p,x,y)=>{S.wellTok.push({x,y,owner:p});let n=0;for(const o of S.ships){if(o.destroyed)continue;if(G.polyDist(Ar2.basePoly(o),G.circlePoly(x,y,1))<=M.DIST[2]){o.speed=0;n++}}
-      Ar2.ev(S,'upg',`G7-X: ficha de pozo gravitatorio colocada; ${n} nave(s) a distancia 1–3 se despliegan con velocidad 0`,{who:p})};
-    S.wellQ=[];for(const p of [S.first,1-S.first]){const g=S.ships.find(s=>s.owner===p&&!s.destroyed&&upU(s,'g7xgravwellprojector'));if(!g)continue;
-      if(Ar.isHuman&&Ar.isHuman(S,p)){S.wellQ.push(p);continue}
-      const foes=S.ships.filter(s=>s.owner!==p&&!s.destroyed);if(!foes.length)continue;const f=foes.sort((a,b)=>Ar.def(b).pts-Ar.def(a).pts)[0];apply(p,f.x,f.y)}
-    Ar.wellNext=function(S){const p=(S.wellQ||[]).shift();if(p===undefined)return;const opts=[];const nm=['Fila 1','Fila 2','Fila 3'],cm=['izquierda','centro','derecha'];
-      for(let i=0;i<9;i++){const x=M.W*(0.15+0.35*(i%3)),y=M.H*(0.15+0.35*((i/3)|0));const n=S.ships.filter(o=>!o.destroyed&&G.polyDist(Ar.basePoly(o),G.circlePoly(x,y,1))<=M.DIST[2]);
-        opts.push({id:'w'+i,label:`${nm[(i/3)|0]}, ${cm[i%3]} (${n.filter(o=>o.owner!==p).length} enemiga(s) / ${n.filter(o=>o.owner===p).length} propia(s) a distancia 1–3)`})}
-      Ar.decide(S,{p,kind:'wellPos',title:'G7-X Grav Well Projector: coloca la ficha de pozo gravitatorio',data:{},opts,noSkip:true})};
-    Ar.promptH.wellPos={apply(S,q,sel){const i=+String(sel[0]).slice(1)||0;apply(q.p,M.W*(0.15+0.35*(i%3)),M.H*(0.15+0.35*((i/3)|0)));Ar.wellNext(S)},ai(S,q){return ['w4']}};
-    if(S.wellQ.length)Ar.wellNext(S);
-    return r};
+  /* v256: G7-X Grav Well Projector se resuelve en upg2.js (ficha ANTES del despliegue, velocidad 0 al desplegar) */
   Ar.ecmAvail=(S,tgt,a)=>{const u=(tgt.up||[]).find(u=>u.id==='electroniccountermeasures');return !!u&&!u.ex&&!a.ecmUsed};
   Ar.ecmUse=(S,tgt,a,i)=>{const u=(tgt.up||[]).find(u=>u.id==='electroniccountermeasures');if(!u||u.ex||a.ecmUsed)return;u.ex=true;a.ecmUsed=1;a.locked=a.locked.filter(x=>x!==i);Ar.ev(S,'upg',`${Ar.def(tgt).name}: ECM agota la carta y desbloquea una ficha`,{who:tgt.owner})}}
 installUp();

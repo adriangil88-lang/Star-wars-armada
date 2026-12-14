@@ -68,33 +68,49 @@ function install(){const Ar=A();if(!Ar||!Ar.promptH||Ar._upg2||!Ar.gainRaid||!Ar
     if(best&&(best.x!==o.x||best.y!==o.y)){const dx=best.x-o.x,dy=best.y-o.y;o.x=best.x;o.y=best.y;if(o.poly)o.poly=o.poly.map(pt=>[pt[0]+dx,pt[1]+dy]);n++}}
    ev(S,'upg','Grav Shift Reroute: '+n+' obstáculo(s) se desplazan',{who:p})},
   ai(){return ['in']}};
+ /* v256 — RRG/cartas: Grav Shift Reroute y G7-X dicen «ANTES de desplegar las flotas, coloca 1 ficha en cualquier punto del área de juego».
+    La ficha se coloca al empezar el despliegue (primer jugador primero); Grav Shift mueve los obstáculos DESPUÉS de desplegar; G7-X obliga a que
+    las naves que se despliegan a distancia 1–3 de la ficha tengan velocidad 0 (excepción de la carta a «no se puede desplegar a velocidad 0»). */
+ const hasUp=(S,p,id)=>S.ships.some(s=>s.owner===p&&!s.destroyed&&upOf(s,id));
+ Ar.spotDone={};
+ Ar.askSpot=function(S,p,tag,title){const cols=[];for(let i=0;i<9;i++)cols.push({id:'x'+i,label:'Columna '+(i+1)+' de 9'+(i===0?' (izquierda)':i===8?' (derecha)':'')});
+  Ar.decide(S,{p,kind:'spotX',title:title+' — elige la columna',data:{tag},opts:cols,noSkip:true})};
+ H.spotX={apply(S,q,sel){const c=+String(sel[0]).slice(1);const rows=[];for(let i=0;i<9;i++)rows.push({id:'y'+i,label:'Fila '+(i+1)+' de 9'+(i===0?' (borde superior)':i===8?' (borde inferior)':'')});
+   Ar.decide(S,{p:q.p,kind:'spotY',title:q.title.replace('columna','fila'),data:{tag:q.data.tag,c:isNaN(c)?4:c},opts:rows,noSkip:true})},ai(){return ['x4']}};
+ H.spotY={apply(S,q,sel){const M=MM();const r=+String(sel[0]).slice(1);const x=M.W*(q.data.c+0.5)/9,y=M.H*((isNaN(r)?4:r)+0.5)/9;Ar.spotDone[q.data.tag](S,q.p,x,y)},ai(){return ['y4']}};
+ Ar.spotDone.grav=(S,p,x,y)=>{S.gravTok.push({x,y,owner:p});const M=MM();const n=S.obstacles.filter(o=>Math.hypot(o.x-x,o.y-y)-o.r<=M.DIST[2]).length;ev(S,'upg','Grav Shift Reroute: ficha de cambio gravitatorio colocada antes del despliegue ('+n+' obstáculo(s) a distancia 1–3)',{who:p});Ar.preNext(S)};
+ Ar.spotDone.well=(S,p,x,y)=>{S.wellTok.push({x,y,owner:p});ev(S,'upg','G7-X Grav Well Projector: ficha de pozo gravitatorio colocada; las naves que se desplieguen a distancia 1–3 tendrán velocidad 0',{who:p});Ar.preNext(S)};
+ Ar.preNext=function(S){const it=(S.preQ||[]).shift();if(!it)return;Ar.askSpot(S,it[0],it[1],it[1]==='grav'?'Grav Shift Reroute: coloca la ficha de cambio gravitatorio':'G7-X Grav Well Projector: coloca la ficha de pozo gravitatorio')};
+ Ar.preDeploy=function(S){S.gravTok=S.gravTok||[];S.wellTok=S.wellTok||[];S.preQ=[];const M=MM();
+  for(const p of [S.first,1-S.first])for(const [id,tag] of [['gravshiftreroute','grav'],['g7xgravwellprojector','well']]){if(!hasUp(S,p,id))continue;
+   if(Ar.isHuman&&Ar.isHuman(S,p)){S.preQ.push([p,tag]);continue}
+   if(tag==='grav'){let best=null,bn=-1;for(let k=0;k<250;k++){const x=40+S.rn()*(M.W-80),y=40+S.rn()*(M.H-80);const n=S.obstacles.filter(o=>Math.hypot(o.x-x,o.y-y)-o.r<=M.DIST[2]).length;if(n>bn){bn=n;best={x,y}}}
+    if(best)Ar.spotDone.grav(S,p,best.x,best.y)}
+   else Ar.spotDone.well(S,p,M.W/2,p===0?95:M.H-95)}
+  Ar.preNext(S)};
+ Ar.wellHit=function(S,s){if(!(S.wellTok||[]).length)return false;const M=MM();return S.wellTok.some(w=>G.polyDist(Ar.basePoly(s),G.circlePoly(w.x,w.y,1))<=M.DIST[2])};
+ /* tras desplegar: cada jugador con ficha de Grav Shift mueve los obstáculos a distancia 1–3 de ella (hasta distancia 2 de su posición actual) */
  const cad=Ar.cmdAfterDeploy;Ar.cmdAfterDeploy=function(S){const r=cad?cad.call(this,S):undefined;
-  S.gravTok=S.gravTok||[];
-  for(const p of [S.first,1-S.first]){if(!S.ships.some(s=>s.owner===p&&!s.destroyed&&upOf(s,'gravshiftreroute')))continue;const M=MM();let best=null,bn=-1;
-   for(let k=0;k<250;k++){const x=40+S.rn()*(M.W-80),y=40+S.rn()*(M.H-80);const n=S.obstacles.filter(o=>{const d=Math.hypot(o.x-x,o.y-y)-o.r;return d<=M.DIST[2]}).length;if(n>bn){bn=n;best={x,y}}}
-   if(Ar.isHuman&&Ar.isHuman(S,p)){(S.gravQ=S.gravQ||[]).push(p);continue}
-   if(!best)continue;S.gravTok.push({x:best.x,y:best.y,owner:p});ev(S,'upg','Grav Shift Reroute: ficha de cambio gravitatorio colocada ('+bn+' obstáculo(s) a distancia 1–3)',{who:p});
-   if(bn>0)Ar.decide(S,{p,kind:'gravMove',noSkip:false,title:'Grav Shift Reroute: ¿hacia dónde mueves los obstáculos cercanos a la ficha?',data:{},opts:[{id:'in',label:'Acercarlos a la flota enemiga'},{id:'out',label:'Acercarlos a mi flota'}]})}
-  if(S.gravQ&&S.gravQ.length)Ar.gravNext(S);
+  S.gravQ=[];for(const p of [S.first,1-S.first]){const g=(S.gravTok||[]).find(x=>x.owner===p);if(!g)continue;
+   if(Ar.isHuman&&Ar.isHuman(S,p)){S.gravQ.push(p);continue}
+   const M=MM();const n=S.obstacles.filter(o=>Math.hypot(o.x-g.x,o.y-g.y)-o.r<=M.DIST[2]).length;
+   if(n>0)Ar.decide(S,{p,kind:'gravMove',noSkip:false,title:'Grav Shift Reroute: ¿hacia dónde mueves los obstáculos cercanos a la ficha?',data:{},opts:[{id:'in',label:'Acercarlos a la flota enemiga'},{id:'out',label:'Acercarlos a mi flota'}]})}
+  if(S.gravQ.length)Ar.gravNext(S);
   return r};
  /* Elección humana (RRG/carta): el jugador coloca la ficha donde quiera y mueve cada obstáculo a distancia 1–3 hasta a distancia 2 de su posición actual */
  const SPOTS=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++)SPOTS.push([0.15+0.35*c/1*(c===0?0:1)+(c===2?-0.0:0),0.15+0.35*r]);
  const spot=(i)=>{const M=MM();const c=i%3,r=(i/3)|0;return {x:M.W*(0.15+0.35*c),y:M.H*(0.15+0.35*r)}};
- const DN=['Arriba','Arriba-der.','Derecha','Abajo-der.','Abajo','Abajo-izq.','Izquierda','Arriba-izq.'],DV=[[0,-1],[.7,-.7],[1,0],[.7,.7],[0,1],[-.7,.7],[-1,0],[-.7,-.7]];
- const RN=['2 (máx.)','1'];
- Ar.gravNext=function(S){const p=(S.gravQ||[]).shift();if(p===undefined)return;const M=MM();
-  const opts=[];for(let i=0;i<9;i++){const sp=spot(i);const n=S.obstacles.filter(o=>Math.hypot(o.x-sp.x,o.y-sp.y)-o.r<=M.DIST[2]).length;opts.push({id:'p'+i,label:['Arriba','Arriba-centro','Arriba-der.','Centro-izq.','Centro','Centro-der.','Abajo-izq.','Abajo-centro','Abajo-der.'][i].replace('Arriba','Fila 1').replace('Abajo','Fila 3')+` (${n} obstáculo(s) a distancia 1–3)`})}
-  Ar.decide(S,{p,kind:'gravPos',title:'Grav Shift Reroute: coloca la ficha de cambio gravitatorio',data:{},opts,noSkip:true})};
- H.gravPos={apply(S,q,sel){const i=+String(sel[0]).slice(1),sp=spot(isNaN(i)?4:i),M=MM();S.gravTok.push({x:sp.x,y:sp.y,owner:q.p});
-   S.gravObs=S.obstacles.filter(o=>Math.hypot(o.x-sp.x,o.y-sp.y)-o.r<=M.DIST[2]).map(o=>o.id!==undefined?o.id:S.obstacles.indexOf(o));S.gravOwner=q.p;
-   ev(S,'upg','Grav Shift Reroute: ficha colocada ('+S.gravObs.length+' obstáculo(s) a distancia 1–3)',{who:q.p});Ar.gravStep(S)},ai(S,q){return ['p4']}};
+ const NDIR=16,DV=Array.from({length:NDIR},(_,i)=>[Math.sin(i*2*Math.PI/NDIR),-Math.cos(i*2*Math.PI/NDIR)]);const DN=Array.from({length:NDIR},(_,i)=>['Arriba','Arriba (NNE)','Arriba-der.','Derecha (ENE)','Derecha','Derecha (ESE)','Abajo-der.','Abajo (SSE)','Abajo','Abajo (SSO)','Abajo-izq.','Izquierda (OSO)','Izquierda','Izquierda (ONO)','Arriba-izq.','Arriba (NNO)'][i]);
+ const RAD=()=>[MM().DIST[1],MM().DIST[1]*2/3,MM().DIST[1]/3];const RN=['2 (máx.)','≈1,3','≈0,7'];
+ Ar.gravNext=function(S){const p=(S.gravQ||[]).shift();if(p===undefined)return;const M=MM();const g=(S.gravTok||[]).find(x=>x.owner===p);if(!g)return Ar.gravNext(S);
+  S.gravObs=S.obstacles.filter(o=>Math.hypot(o.x-g.x,o.y-g.y)-o.r<=M.DIST[2]).map(o=>o.id!==undefined?o.id:S.obstacles.indexOf(o));S.gravOwner=p;Ar.gravStep(S)};
  const obsBy=(S,id)=>S.obstacles.find(o=>o.id===id)||S.obstacles[id];
  Ar.gravStep=function(S){const p=S.gravOwner;if(!S.gravObs||!S.gravObs.length){S.gravObs=null;return Ar.gravNext(S)}
   const id=S.gravObs.shift(),o=obsBy(S,id);if(!o)return Ar.gravStep(S);const M=MM();const opts=[{id:'stay',label:'No moverlo'}];
-  for(let d=0;d<8;d++)for(let k=0;k<2;k++){const r=k?M.DIST[1]/2:M.DIST[1];const x=o.x+DV[d][0]*r,y=o.y+DV[d][1]*r;if(clear(S,o,x,y))opts.push({id:'m'+d+'_'+k,label:`${DN[d]}, distancia ${RN[k]}`})}
+  for(let d=0;d<NDIR;d++)for(let k=0;k<3;k++){const r=RAD()[k];const x=o.x+DV[d][0]*r,y=o.y+DV[d][1]*r;if(clear(S,o,x,y))opts.push({id:'m'+d+'_'+k,label:`${DN[d]}, distancia ${RN[k]}`})}
   S.gravCur=id;const T={asteroid:'Asteroides',debris:'Escombros',station:'Estación',dust:'Polvo',purrgil:'Purrgil',exogorth:'Exogorth',rift:'Grieta'}[o.type]||o.type;
   Ar.decide(S,{p,kind:'gravObs',title:`Grav Shift Reroute: mover ${T} (posición ${Math.round(o.x)},${Math.round(o.y)})`,data:{id},opts,noSkip:true})};
- H.gravObs={apply(S,q,sel){const o=obsBy(S,q.data.id),m=String(sel[0]);if(o&&m[0]==='m'){const [d,k]=m.slice(1).split('_').map(Number),M=MM(),r=k?M.DIST[1]/2:M.DIST[1];const dx=DV[d][0]*r,dy=DV[d][1]*r;
+ H.gravObs={apply(S,q,sel){const o=obsBy(S,q.data.id),m=String(sel[0]);if(o&&m[0]==='m'){const [d,k]=m.slice(1).split('_').map(Number),r=RAD()[k];const dx=DV[d][0]*r,dy=DV[d][1]*r;
     if(clear(S,o,o.x+dx,o.y+dy)){o.x+=dx;o.y+=dy;if(o.poly)o.poly=o.poly.map(pt=>[pt[0]+dx,pt[1]+dy]);ev(S,'upg','Grav Shift Reroute: un obstáculo se desplaza',{who:q.p})}}
    Ar.gravStep(S)},ai(S,q){return ['stay']}};
 }

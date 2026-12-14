@@ -17,6 +17,7 @@
 Estado: **V** = verificado por prueba ejecutable; **L** = solo lectura de código; **P** = parcial (límite conocido); **F** = no aplicable.
 
 ## Resultado en una línea
+*(v257: añadida la 5.ª desviación, abajo, y la suite pasa a 174 comprobaciones.)*
 Se encontraron **4 desviaciones reales del motor respecto al RRG** (todas corregidas y con prueba que falla sin la corrección) y 1 limitación nueva documentada. Todo lo demás de lo contrastado coincide.
 
 ## Desviaciones encontradas y corregidas (v255)
@@ -24,6 +25,8 @@ Se encontraron **4 desviaciones reales del motor respecto al RRG** (todas correg
 2. **Dado rojo antiescuadrón a alcance largo (RRG Attack Range, p. 2)**: el alcance máximo lo da el armamento usado; el motor impedía a toda nave atacar escuadrones a alcance largo. Hay 7 naves con un dado rojo antiescuadrón (Quasar Fire II, Munificent, Recusant Support, Starhawk II, Executor II, Star Dreadnought Assault Prototype…): ahora pueden, y a largo solo se reúne el dado rojo. Prueba: `ru_sq.js`.
 3. **Campo de polvo (RRG Obstacles › Dust Field + «Obstructed», p. 12)**: una nave no puede atacar si traza línea de visión a través del polvo, **salvo que la línea no pase por una parte visible** (la tapada por la base del atacante o del defensor no cuenta). El motor negaba el ataque aunque el polvo estuviera solo bajo el defensor. Prueba: `ru_los.js`.
 4. **Puntuación de una nave enorme incapacitada (RRG Huge Ship › Scoring, p. 8)**: la mitad del coste **total** (con mejoras y comandante); el motor omitía el comandante (y el oráculo de puntuación `expectedScore` de `audit_sp.js` copiaba el mismo fallo: un malentendido compartido). Prueba: `ru_misc.js`.
+
+5. **G7-X Grav Well Projector y Grav Shift Reroute (texto de las cartas, v257)**: ambas dicen «*Antes de desplegar las flotas*, coloca 1 ficha en cualquier punto del área de juego». El motor colocaba la ficha *después* del despliegue (y la IA la ponía encima de la mayor nave enemiga ya desplegada, sin que el rival pudiera evitarlo), y al jugador humano solo le dejaba 9 posiciones. Ahora la ficha se coloca al empezar el despliegue (primer jugador primero), la persona elige entre una cuadrícula de 9×9 (en vez de 9 puntos), las naves que se despliegan a distancia 1–3 del pozo tienen velocidad 0 (excepción de la carta a «no se puede desplegar a velocidad 0») y los obstáculos de Grav Shift se mueven *después* de desplegar con 16 direcciones × 3 alcances hasta distancia 2. Prueba: `ru_deploy.js`.
 
 Validación: con el `js/rules.js` anterior las pruebas 1-3 fallan (mutación comprobada); tras los cambios, 0 violaciones en las pasadas de autojuego y en la regresión (ver abajo).
 
@@ -88,8 +91,8 @@ Contrastados con el texto de la errata y el código, conformes: Admiral Raddus (
 
 ## Abierto / límites (no se puede afirmar el 100 %)
 1. ~~Tipos de escuadrón en cursiva completa~~ **Cerrado en v256**: se revisaron las imágenes de las 65 cartas únicas. Los únicos tipos repetidos en cursiva completa son *Millennium Falcon* (Han/Lando) y *Slave I* (Boba Fett/Hondo); el constructor solo cubría el primero y ahora cubre ambos. *IG-2000* e *IG-2000b* son tipos distintos; Outrider, Sato's Hammer, Hound's Tooth, Moldy Crow, Havoc… no se repiten.
-2. Orden de resolución de efectos simultáneos del mismo jugador y «el primer jugador resuelve primero» (RRG Effect Use and Timing): resuelto por el orden de eventos del motor, sin prueba independiente.
-3. Naves enormes: «curso ilegal si la nave solapa la herramienta» y colocación de la herramienta por ambos lados (aproximado, ya anotado).
-4. Textos de ~250 mejoras/comandantes: contrastados en pasadas anteriores con las imágenes de las cartas del mod; esta pasada no repitió carta por carta salvo las erratas del RRG.
+2. Orden de efectos simultáneos (RRG p. 6): «el mismo jugador los resuelve en el orden que quiera; si ambos jugadores tienen efectos con el mismo momento, el primer jugador resuelve primero». El motor respeta *primer jugador primero* en todos los momentos de inicio de fase/despliegue revisados, pero el orden entre dos efectos del *mismo* jugador es el orden fijo de los ganchos, no una elección suya; no hay un punto único donde ofrecerla.
+3. Naves enormes: «curso ilegal si la nave solapa la herramienta» (RRG pp. 8-9 y 17). **Intentado en v257 y revertido**: el motor mueve la nave por su línea central, mientras que la herramienta real articula junto al lateral de la base; no hay fuente (ni el RRG ni los datos del mod) con la geometría exacta de la articulación y el ancho de la herramienta, y un modelo aproximado declaraba ilegales rumbos legales de naves pequeñas (incluso a ambos lados). Es preferible no aplicar la regla a aplicarla mal; haría falta una foto o la medición real de la herramienta.
+4. Textos de cartas: en v257 se leyó por OCR el texto impreso de las 71 mejoras y los 38 comandantes que tienen imagen en el proyecto y se contrastó con el motor (de ahí salió la desviación 5). Las otras ~180 mejoras no tienen imagen en los archivos aportados (lista en `cartas_sin_imagen.txt`), por lo que solo están contrastadas con su texto de errata y con lo que se verificó en pasadas anteriores. Que el texto coincida no prueba que el código haga exactamente lo que dice: eso solo lo comprueban las pruebas dirigidas y el autojuego.
 5. Un malentendido compartido entre el motor y mis pruebas (como el del comandante en la puntuación) no se detecta por construcción; por eso las pruebas nuevas citan el texto del RRG.
 6. Bonificación «Demonstration of Force» de RITR: sigue en +2 sin fuente (falta la foto de la página del libro).

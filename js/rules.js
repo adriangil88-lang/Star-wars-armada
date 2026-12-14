@@ -61,8 +61,8 @@ function beginSetup(S){
   const cfg={manual:S.manual};
   if(cfg.manual){S.phase='deploy';S.turn=(D&&D.secondAllFirst)?1-S.first:S.first;S.cmdDone=[false,false];S.dep={sq:0};
     for(const o of S.ships.concat(S.sqs)){o.placed=false;o.x=-9999;o.y=-9999}
-    ev(S,'sys','Despliegue: coloca tus naves (1 por turno) o 2 escuadrones');skipDeploy(S)}
-  else{autoDeploy(S);if(G.RITRBT&&G.RITRBT.redeploy&&G.RITRBT.redeploy(S))return S;S.phase='command';S.turn=S.first;S.cmdDone=[false,false];A.hook(S,'afterDeploy');if(A.cmdAfterDeploy)A.cmdAfterDeploy(S);
+    ev(S,'sys','Despliegue: coloca tus naves (1 por turno) o 2 escuadrones');if(A.preDeploy)A.preDeploy(S);skipDeploy(S)}
+  else{if(A.preDeploy)A.preDeploy(S);autoDeploy(S);if(A.wellHit)S.ships.forEach(s=>{if(A.wellHit(S,s))s.speed=0});if(G.RITRBT&&G.RITRBT.redeploy&&G.RITRBT.redeploy(S))return S;S.phase='command';S.turn=S.first;S.cmdDone=[false,false];A.hook(S,'afterDeploy');if(A.cmdAfterDeploy)A.cmdAfterDeploy(S);
   ev(S,'sys','Comienza la ronda 1 — Fase de comandos')}
   return S}
 const OBS_R={asteroid:46,debris:42,station:34};
@@ -128,9 +128,11 @@ A.canDeployHere=function(S,s,x,y,a){const d=G.SHIPS[s.key];const poly=G.basePoly
   for(const o of S.obstacles)if(G.satOverlap(poly,o.poly)&&!(dz==='ok'&&o.type==='station'&&A.hook(S,'deployOverlapOk',s,o)))return 'se solapa con un obstáculo';
   for(const q of S.sqs)if(q.placed!==false&&G.satOverlap(poly,A.sqPoly(q)))return 'se solapa con un escuadrón';return null};
 A.deployShip=function(S,id,x,y,a,speed){const s=A.byId(S,id);if(S.phase!=='deploy'||!s||s.owner!==S.turn||s.placed!==false||S.dep.sq)return {err:'no puedes desplegar eso ahora'};
-  if(speed===0)return {err:'FAQ: no se puede desplegar a velocidad 0'};
   const d=G.SHIPS[s.key];let sp=speed||Math.min(2,Math.max(...Object.keys(d.speed).map(Number)));let cap=A.hook(S,'deploySpeedCap',s);if(S.camp&&S.camp.rit&&S.camp.fx&&S.camp.fx[s.owner]&&S.camp.fx[s.owner].fuel==='speed')cap=cap==null?1:Math.min(cap,1);if(cap!=null&&sp>cap){if(speed)return {err:'velocidad máxima de despliegue: '+cap};sp=cap}if(!d.speed[sp]&&sp!==0)return {err:'velocidad no disponible'};
   const e=A.canDeployHere(S,s,x,y,a);if(e)return {err:e};
+  {const px=s.x,py=s.y,pa=s.a;s.x=x;s.y=y;s.a=a;const wh=A.wellHit&&A.wellHit(S,s);s.x=px;s.y=py;s.a=pa;
+   if(wh){sp=0;ev(S,'upg','G7-X Grav Well Projector: '+d.name+' se despliega a distancia 1–3 de la ficha de pozo gravitatorio: velocidad 0',{who:s.owner})}
+   else if(speed===0)return {err:'FAQ: no se puede desplegar a velocidad 0'}}
   s.x=x;s.y=y;s.a=a;s.speed=sp;s.placed=true;ev(S,'info',`${d.name} se despliega`,{who:s.owner,id:s.id});
   flipDep(S);skipDeploy(S);return {ok:1}};
 A.canDeploySq=function(S,q,x,y){if(x<MM.SQ_R||y<MM.SQ_R||x>MM.W-MM.SQ_R||y>MM.H-MM.SQ_R)return 'fuera del área';if(MM.WIDE&&(x<MM.setupX()[0]+MM.SQ_R||x>MM.setupX()[1]-MM.SQ_R))return 'fuera del área de preparación (3\'x4\')';
